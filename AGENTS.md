@@ -14,6 +14,7 @@ Resident Streamer est un jeu de speedrun coopératif en ligne pour 2 à 4 joueur
 - `src/server/game/Hall_01.ts` : room Colyseus `game_instance`, entrées des joueurs, création des boss et synchronisation.
 - `src/server/game/RoomState.ts` : schémas réseau Colyseus ; contrat critique à préserver.
 - `src/server/game/phaserHeadless.ts` : contournements indispensables à la destruction des rooms en HEADLESS (anomalie B1) ; à réévaluer à chaque montée de Phaser ou du pont.
+- `src/server/game/horlogeSimulation.ts` : pas de simulation accéléré pour les tests (ADR-006), dont le calage des tweens sur la boucle ; même vigilance à chaque montée de Phaser.
 - `src/server/game/config.ts`, `src/server/game/scenes/hall.ts` : **Phaser exécuté côté serveur en mode HEADLESS** (via `@geckos.io/phaser-on-nodejs`), physique Arcade et collisions.
 - `src/server/domain/carte.ts` : géographie du niveau (murs, plancher de l'étage, pièces, places et apparitions des boss et des joueurs) ; source unique pour l'IA et la création des entités.
 - `src/server/game/scenes/class/PlayerClass.ts` : logique actuelle mêlant entité, déplacements, attaques, collisions et progression.
@@ -49,7 +50,7 @@ Resident Streamer est un jeu de speedrun coopératif en ligne pour 2 à 4 joueur
 - Incarner un boss pour tester ses aptitudes : `INCARNER_BOSS=1 npm start` (ou `npm run serve:server`), puis `/<salon>?p=twitchman` (aussi `boss_1`, `troll`, `manette` ; pas `super_boss`). Raccourci de développement, refusé par le serveur sans la variable.
 - Trace des décisions des boss : `IA_TRACE=1 npm start` (tous) ou `IA_TRACE=troll,manette npm start` ; affichée dans le journal serveur quand la décision change.
 - Éditeur de scènes : `PHASER_EDITOR=/chemin/vers/PhaserEditor npm run editor` (Phaser Editor v5 Core, licence requise ; `editor-remote` ajoute `-public`).
-- Tests : `npm test` (compile le serveur puis lance mocha + ts-node sur `test/**/*.test.ts`, config `.mocharc.cjs`, types stricts `test/tsconfig.json`). Les tests d'intégration démarrent le serveur compilé sur un port libre ; la suite complète prend plusieurs minutes.
+- Tests : `npm test` (compile le serveur puis lance mocha + ts-node sur `test/**/*.test.ts`, config `.mocharc.cjs`, types stricts `test/tsconfig.json`). Les tests d'intégration démarrent le serveur compilé sur un port libre, **simulé 8 fois plus vite** (`ACCELERATION_SIMULATION`, ADR-006) : leurs durées s'écrivent en temps de jeu avec `pause` (`test/helpers/temps.ts`) ; `ACCELERATION_SIMULATION=1 npm test` rejoue la suite en temps réel.
 
 ## Méthode exigée pour chaque intervention
 1. Lire le code concerné et les contrats adjacents ; expliquer l'état actuel et le comportement à préserver.

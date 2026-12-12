@@ -8,6 +8,7 @@ import { promises as fs } from "fs";
 import http from "http";
 import path from "path";
 import { demarrerServeur, ServeurDeTest } from "../helpers/serveur";
+import { pause } from "../helpers/temps";
 
 const CLASSEMENT_VERSIONNE = path.resolve(__dirname, "../../src/server/scores.json");
 
@@ -55,7 +56,7 @@ describe("API /scores (intégration)", function () {
       const avant = await fs.readFile(serveur.fichierScores, "utf8");
       const rep = await requete(`${serveur.httpUrl}/scores`, "POST", { equipe: "TRICHE", joueur: ["x"], score: "00:00:01" });
       assert.equal(rep.statut, 404);
-      await new Promise((r) => setTimeout(r, 200));
+      await pause(200);
       assert.equal(await fs.readFile(serveur.fichierScores, "utf8"), avant);
     });
   });

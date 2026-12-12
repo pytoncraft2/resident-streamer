@@ -11,6 +11,7 @@
 import { strict as assert } from "assert";
 import { Client, Room } from "@colyseus/sdk";
 import { attendre, demarrerServeur, ServeurDeTest } from "../helpers/serveur";
+import { pause } from "../helpers/temps";
 
 interface MapVue<T> {
   get(cle: string): T | undefined;
@@ -28,7 +29,6 @@ interface EtatJeu {
 
 const AU_REPOS = { up: false, right: false, down: false, left: false, space: false, a: false, a_fin: false, z: false, e: false, r: false };
 type Touche = "z" | "e";
-const pause = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms));
 
 describe("aptitudes : cadence (intégration)", function () {
   this.timeout(60000);
@@ -59,6 +59,13 @@ describe("aptitudes : cadence (intégration)", function () {
   }
 
   /** Maintient une touche pendant `dureeMs`, puis la relâche. */
+  /**
+   * Appui bref réaliste (≈ un tap) en temps de jeu. Un appui relâché avant la prochaine image du
+   * serveur est perdu (clavierRecu remplace le clavier) : à 30 ms, en simulation ×8 (ADR-006), appui et
+   * relâchement arrivaient parfois entre deux images.
+   */
+  const APPUI_BREF = 100;
+
   async function maintenir(room: Room<unknown, EtatJeu>, touche: Touche, dureeMs: number): Promise<void> {
     room.send("inputs", { ...AU_REPOS, [touche]: true });
     await pause(dureeMs);
@@ -91,7 +98,7 @@ describe("aptitudes : cadence (intégration)", function () {
     describe(`${personnage} · ${projectile} (Z, un appui = un projectile, B7)`, function () {
       it("un appui bref lance un seul projectile", async function () {
         const room = await partieSolo(personnage);
-        assert.equal(await compterProjectiles(room, personnage, () => maintenir(room, "z", 30)), 1);
+        assert.equal(await compterProjectiles(room, personnage, () => maintenir(room, "z", APPUI_BREF)), 1);
       });
 
       it("un maintien de 1 s ne lance qu'un projectile", async function () {
@@ -116,9 +123,9 @@ describe("aptitudes : cadence (intégration)", function () {
       it("deux appuis successifs lancent deux projectiles", async function () {
         const room = await partieSolo(personnage);
         const n = await compterProjectiles(room, personnage, async () => {
-          await maintenir(room, "z", 30);
+          await maintenir(room, "z", APPUI_BREF);
           await pause(300);
-          await maintenir(room, "z", 30);
+          await maintenir(room, "z", APPUI_BREF);
         });
         assert.equal(n, 2);
       });

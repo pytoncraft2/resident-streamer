@@ -5,13 +5,13 @@
 import { strict as assert } from "assert";
 import { Client, Room } from "@colyseus/sdk";
 import { attendre, demarrerServeur, ServeurDeTest } from "../helpers/serveur";
+import { pause } from "../helpers/temps";
 import { ClavierEnvoye, MessageSuppression } from "../../src/shared/messages";
 
 const AU_REPOS: ClavierEnvoye = {
   a: false, z: false, e: false, r: false, space: false, right: false, left: false, up: false, down: false, tab: false,
   a_fin: false, z_fin: false, space_fin: false, right_fin: false, left_fin: false, right_debut: false, left_debut: false, tab_fin: false,
 };
-const pause = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms));
 
 /** Vrai si `message` respecte `MessageSuppression` : une seule clé connue, identifiant texte. */
 function estSuppression(message: unknown): message is MessageSuppression {

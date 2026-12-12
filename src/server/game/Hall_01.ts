@@ -10,10 +10,15 @@ import { revelerBossFinal } from "./bossFinal"
 import { APPARITIONS_BOSS } from "../domain/carte"
 import { publierPresence } from "./publication"
 import { personnageAccepte } from "../domain/incarnation"
+import { installerHorlogeSimulation } from "./horlogeSimulation"
+import { accelerationSimulation, dureeReelle } from "../domain/simulation"
 import { ClavierEnvoye, Recu } from "../../shared/messages"
 
 // Contournements de l'anomalie B1 (destruction des rooms), voir phaserHeadless.ts.
 installerPolyfillsHeadless()
+// Pas de simulation (ADR-006) : accéléré seulement par ACCELERATION_SIMULATION (tests), avant tout jeu Phaser.
+const ACCELERATION = accelerationSimulation()
+installerHorlogeSimulation(ACCELERATION)
 
 import { RoomState } from "./RoomState"
 
@@ -107,7 +112,7 @@ export default class GameRooms extends Room {
             // Raccourci de développement : boss final actif dès sa création (BOSS_FINAL_DIRECT=1).
             // createEnnemy le crée après 1000 ms sur l'horloge Phaser : révéler juste après, sur la même horloge.
             if (item[0] === BOSS_FINAL && bossFinalDirect()) this.scene.time.delayedCall(1050, () => revelerBossFinal(this))
-        }, item[1].temps);
+        }, dureeReelle(item[1].temps, ACCELERATION)); // délai en temps de simulation (horloge Colyseus, ADR-006)
 
       })
 

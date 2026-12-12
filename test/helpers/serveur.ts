@@ -8,6 +8,7 @@ import http from "http";
 import net from "net";
 import os from "os";
 import path from "path";
+import { ACCELERATION, pause } from "./temps";
 
 export interface ServeurDeTest {
   readonly port: number;
@@ -51,6 +52,11 @@ export function getStatut(url: string): Promise<number> {
   });
 }
 
+/**
+ * Attend que `condition` soit vraie, au plus `delaiMs` ms réelles (plafond : un test qui passe n'attend
+ * pas). Vérifiée toutes les 100 ms de jeu (ADR-006) : en ×8, une vérification toutes les 100 ms réelles
+ * laissait 800 ms de jeu s'écouler entre deux regards (un joueur parcourt alors ~480 px).
+ */
 export async function attendre(condition: () => boolean | Promise<boolean>, delaiMs: number, libelle: string): Promise<void> {
   const fin = Date.now() + delaiMs;
   for (;;) {
@@ -60,14 +66,14 @@ export async function attendre(condition: () => boolean | Promise<boolean>, dela
       // condition pas encore remplie (ex. serveur pas encore à l'écoute)
     }
     if (Date.now() > fin) throw new Error(`délai dépassé : ${libelle}`);
-    await new Promise((r) => setTimeout(r, 100));
+    await pause(100);
   }
 }
 
 export interface OptionsServeur {
   /** Classement écrit avant le démarrage ; sinon le serveur crée le sien depuis src/server/scores.json. */
   classement?: unknown;
-  /** Variables d'environnement supplémentaires du serveur (ex. BOSS_FINAL_DIRECT). */
+  /** Variables d'environnement supplémentaires du serveur (ex. BOSS_FINAL_DIRECT ; ACCELERATION_SIMULATION vaut ACCELERATION, helpers/temps.ts). */
   env?: Readonly<Record<string, string>>;
 }
 
@@ -79,7 +85,7 @@ export async function demarrerServeur(options: OptionsServeur = {}): Promise<Ser
   let sortie = "";
   const processus: ChildProcess = spawn(process.execPath, [POINT_ENTREE], {
     cwd: RACINE,
-    env: { ...process.env, ...options.env, PORT: String(port), HOST: "127.0.0.1", SCORES_FICHIER: fichierScores },
+    env: { ...process.env, ACCELERATION_SIMULATION: String(ACCELERATION), ...options.env, PORT: String(port), HOST: "127.0.0.1", SCORES_FICHIER: fichierScores },
     stdio: ["ignore", "pipe", "pipe"],
   });
   processus.stdout?.on("data", (d: Buffer) => (sortie += d.toString()));

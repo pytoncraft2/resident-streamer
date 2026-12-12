@@ -12,6 +12,7 @@
 import { strict as assert } from "assert";
 import { Client, Room } from "@colyseus/sdk";
 import { attendre, demarrerServeur, ServeurDeTest } from "../helpers/serveur";
+import { pause } from "../helpers/temps";
 
 interface PresenceVue {
   readonly x?: number;
@@ -37,7 +38,6 @@ interface EtatJeu {
 }
 
 const AU_REPOS = { up: false, right: false, down: false, left: false, space: false, a: false, a_fin: false, z: false, e: false, r: false };
-const pause = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms));
 
 describe("boss final (intégration)", function () {
   this.timeout(90000);
@@ -59,7 +59,9 @@ describe("boss final (intégration)", function () {
     room.send("inputs", { ...AU_REPOS, up: true });
     await attendre(() => (room.state.presences?.get(room.sessionId)?.y ?? 0) < -200, 4000, "joueur monté à l'étage");
     room.send("inputs", AU_REPOS);
-    await attendre(() => Math.abs((room.state.presences?.get(room.sessionId)?.y ?? 0) + 249) < 20, 4000, "joueur posé à l'étage");
+    // Posé = à hauteur de l'étage sur deux relevés espacés : la montée traverse cette hauteur avant de retomber.
+    const aLEtage = (): boolean => Math.abs((room.state.presences?.get(room.sessionId)?.y ?? 0) + 249) < 20;
+    await attendre(async () => aLEtage() && (await pause(150), aLEtage()), 4000, "joueur posé à l'étage");
     return room;
   }
 

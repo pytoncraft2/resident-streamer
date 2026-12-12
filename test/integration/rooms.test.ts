@@ -6,6 +6,7 @@
 import { strict as assert } from "assert";
 import { Client, Room } from "@colyseus/sdk";
 import { attendre, demarrerServeur, getStatut, ServeurDeTest } from "../helpers/serveur";
+import { pause } from "../helpers/temps";
 import { PERSONNAGES_JOUABLES } from "../../src/shared/personnages";
 
 /** Vue minimale, en lecture seule, des schémas de src/server/game/RoomState.ts. */
@@ -148,13 +149,13 @@ describe("serveur (intégration)", function () {
       const partant = await rejoindre<EtatJeu>("game_instance", { salon: salonZone, sprite: "fakhear" });
       const restant = await rejoindre<EtatJeu>("game_instance", { salon: salonZone, sprite: "osmosiscoop" });
       await attendre(() => restant.state.presences?.get(restant.sessionId) !== undefined, 5000, "présence du joueur restant");
-      await new Promise((r) => setTimeout(r, 1500));
+      await pause(1500);
       await quitter(partant);
-      await new Promise((r) => setTimeout(r, 1000));
+      await pause(1000);
       restant.send("inputs", { ...AU_REPOS, right: true });
-      await new Promise((r) => setTimeout(r, 1500));
+      await pause(1500);
       restant.send("inputs", { ...AU_REPOS, left: true });
-      await new Promise((r) => setTimeout(r, 1500));
+      await pause(1500);
       restant.send("inputs", AU_REPOS);
       await quitter(restant);
       assert.doesNotMatch(serveur.journal(), /TypeError/, "erreur dans le journal du serveur");
@@ -163,7 +164,7 @@ describe("serveur (intégration)", function () {
     it("le serveur reste disponible après la destruction de la room", async function () {
       for (const j of joueurs.slice(0, 3)) await quitter(j);
       // onDispose lève actuellement une exception (anomalie B1) sans arrêter le processus.
-      await new Promise((r) => setTimeout(r, 1000));
+      await pause(1000);
       assert.equal(await getStatut(`${serveur.httpUrl}/scores`), 200);
     });
   });
@@ -176,7 +177,7 @@ describe("serveur (intégration)", function () {
           new Client(serveur.wsUrl).joinOrCreate("game_instance", { salon: nouveauSalon(), sprite }),
           /personnage inconnu/,
         );
-        await new Promise((r) => setTimeout(r, 500));
+        await pause(500);
         assert.doesNotMatch(serveur.journal(), /TypeError|onDispose error/, "erreur dans le journal du serveur");
       });
     }

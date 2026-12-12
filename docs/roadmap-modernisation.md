@@ -133,6 +133,7 @@ Ne pas inscrire des tokens d'authentification dans les fichiers suivis par Git. 
 - **ADR-003 — modèle d'IA des boss :** accepté — arbre de comportement maison, pilote `boss_1`, généralisé aux 5 boss. Voir `docs/adr/003-ia-boss-arbre-comportement.md`.
 - **ADR-004 — montée de Colyseus 0.14 → 0.18 :** accepté (09/11/2026). Voir `docs/adr/004-montee-colyseus.md`.
 - **ADR-005 — Phaser Editor v5 Core à la place de Phaser Editor 2D v3 :** accepté (09/11/2026). Voir `docs/adr/005-phaser-editor-v5.md`.
+- **ADR-006 — pas de simulation piloté, tests d'intégration accélérés :** proposé (12/12/2026) — `ACCELERATION_SIMULATION=k` (tests seulement), images de 16,7 ms exécutées k fois plus vite, tweens calés sur la boucle. Voir `docs/adr/006-pas-de-simulation.md`.
 
 ## Critère de fin de migration
 
