@@ -26,12 +26,64 @@ export function frontsMontants(precedent: EtatTouches | undefined, actuel: EtatT
   return fronts;
 }
 
+/** Touches dont un appui doit être vu par au moins une image, même relâchées avant elle. */
+const TOUCHES_RETENUES = ["a", "z", "e", "r", "tab", "left", "right", "up", "down", "space"] as const;
+
+/** Touches dont le client envoie le relâchement (`<touche>_fin`, contrat `ClavierEnvoye`). */
+const RELACHEMENTS_CLIENT: readonly string[] = ["a", "z", "space", "right", "left", "tab"];
+
+/** Marqueurs internes du clavier serveur (jamais envoyés par le client, écrasés à chaque message). */
+const IMAGE_VUE = "imageVue";
+const RELACHEMENTS_DIFFERES = "relachementsDifferes";
+
+const estFront = (cle: string): boolean => cle.endsWith("_debut") || cle.endsWith("_fin");
+
 /**
  * Clavier d'un joueur après réception d'un message : l'état reçu, complété par les fronts montants
  * calculés ici. Les éventuels `<touche>_debut` envoyés par le client sont écrasés.
+ *
+ * Si aucune image du serveur n'a encore vu le clavier `courant` (deux messages entre deux images :
+ * tap très court, paquets regroupés par la latence), ce qu'il contenait n'est pas perdu : ses fronts
+ * restent vrais, et une touche appuyée puis déjà relâchée reste enfoncée jusqu'à la fin de la
+ * prochaine image (`terminerImage` la relâche alors, avec son `<touche>_fin`).
  */
-export function clavierRecu(precedent: EtatTouches | undefined, recu: EtatTouches): Record<string, unknown> {
-  return { ...recu, ...frontsMontants(precedent, recu) };
+export function clavierRecu(precedent: EtatTouches | undefined, recu: EtatTouches, courant?: EtatTouches): Record<string, unknown> {
+  const clavier: Record<string, unknown> = { ...recu, ...frontsMontants(precedent, recu), [IMAGE_VUE]: false, [RELACHEMENTS_DIFFERES]: [] };
+  if (courant === undefined || courant[IMAGE_VUE] !== false) return clavier;
+
+  const differes: string[] = [];
+  for (const touche of TOUCHES_RETENUES) {
+    if (courant[touche] === true && recu[touche] !== true) {
+      clavier[touche] = true;
+      differes.push(touche);
+    }
+  }
+  for (const [cle, valeur] of Object.entries(courant)) {
+    if (valeur === true && estFront(cle)) clavier[cle] = true;
+  }
+  // Le relâchement d'une touche retenue n'arrive qu'à l'image suivante, comme un vrai relâchement.
+  for (const touche of differes) if (RELACHEMENTS_CLIENT.includes(touche)) clavier[`${touche}_fin`] = false;
+  clavier[RELACHEMENTS_DIFFERES] = differes;
+  return clavier;
+}
+
+/**
+ * Fin d'une image du serveur pour ce clavier, après l'appel des aptitudes : consomme les fronts
+ * `aConsommer` (lus avant les appels, `frontsAConsommer`), relâche les touches retenues par
+ * `clavierRecu` et note que l'image a vu le clavier.
+ */
+export function terminerImage(clavier: Record<string, unknown>, aConsommer: readonly string[]): void {
+  for (const front of aConsommer) clavier[front] = false;
+  const differes = clavier[RELACHEMENTS_DIFFERES];
+  if (Array.isArray(differes)) {
+    for (const touche of differes) {
+      if (typeof touche !== "string") continue;
+      clavier[touche] = false;
+      if (RELACHEMENTS_CLIENT.includes(touche)) clavier[`${touche}_fin`] = true;
+    }
+  }
+  clavier[RELACHEMENTS_DIFFERES] = [];
+  clavier[IMAGE_VUE] = true;
 }
 
 /** Clé du registre des aptitudes appelée pour une touche (action ou déplacement). */

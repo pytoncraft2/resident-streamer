@@ -1,7 +1,7 @@
 import { AnimationJoueur } from "../Animations/AnimationJoueur"
 import { Aptitudes } from "../Aptitudes/base"
 import { imageQuiBlesse } from "../Aptitudes/definition"
-import { frontsAConsommer, touchesDeclenchees } from "../../../domain/entrees"
+import { frontsAConsommer, terminerImage, touchesDeclenchees } from "../../../domain/entrees"
 import { REAPPARITION_JOUEUR } from "../../../domain/carte"
 import { publierPresence } from "../../publication"
 import { ANIMATIONS_COMMUNES } from "../Animations/communes"
@@ -144,19 +144,22 @@ import { campDe } from "../../camps"
      let animationName = this.anims.getFrameName()
 
 
+     // Fronts consommés en fin d'image ; aucun quand le personnage ne peut pas bouger (comme avant).
+     let aConsommer: string[] = []
      if (this.canMove) {
        this.zoneInteraction.setPosition(this.x + (this.flipX ? -150 : 150), this.y);
 
        // Touches et fronts lus avant les appels (les aptitudes modifient le clavier, ex. input.a = false).
        const declenchees = touchesDeclenchees(input)
-       const aConsommer = frontsAConsommer(input)
+       aConsommer = frontsAConsommer(input)
        for (const cle of declenchees) {
          // Relu à chaque touche : la fusion (TAB) change le personnage contrôlé dans la même image.
          const aptitude = Aptitudes[this.currentTarget.sprite]?.[cle]
          if (typeof aptitude === "function") aptitude(this.currentTarget, input)
        }
-       for (const front of aConsommer) input[front] = false
      }
+     // Fin d'image : fronts consommés, touches retenues relâchées, clavier marqué comme vu (domain/entrees).
+     terminerImage(input, aConsommer)
 
      if (this.suivre) {
         this.setPosition(this.currentTarget.getTopCenter().x, this.currentTarget.getTopCenter().y - 70)

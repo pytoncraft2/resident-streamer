@@ -59,13 +59,6 @@ describe("aptitudes : cadence (intégration)", function () {
   }
 
   /** Maintient une touche pendant `dureeMs`, puis la relâche. */
-  /**
-   * Appui bref réaliste (≈ un tap) en temps de jeu. Un appui relâché avant la prochaine image du
-   * serveur est perdu (clavierRecu remplace le clavier) : à 30 ms, en simulation ×8 (ADR-006), appui et
-   * relâchement arrivaient parfois entre deux images.
-   */
-  const APPUI_BREF = 100;
-
   async function maintenir(room: Room<unknown, EtatJeu>, touche: Touche, dureeMs: number): Promise<void> {
     room.send("inputs", { ...AU_REPOS, [touche]: true });
     await pause(dureeMs);
@@ -98,7 +91,7 @@ describe("aptitudes : cadence (intégration)", function () {
     describe(`${personnage} · ${projectile} (Z, un appui = un projectile, B7)`, function () {
       it("un appui bref lance un seul projectile", async function () {
         const room = await partieSolo(personnage);
-        assert.equal(await compterProjectiles(room, personnage, () => maintenir(room, "z", APPUI_BREF)), 1);
+        assert.equal(await compterProjectiles(room, personnage, () => maintenir(room, "z", 30)), 1);
       });
 
       it("un maintien de 1 s ne lance qu'un projectile", async function () {
@@ -123,9 +116,9 @@ describe("aptitudes : cadence (intégration)", function () {
       it("deux appuis successifs lancent deux projectiles", async function () {
         const room = await partieSolo(personnage);
         const n = await compterProjectiles(room, personnage, async () => {
-          await maintenir(room, "z", APPUI_BREF);
+          await maintenir(room, "z", 30);
           await pause(300);
-          await maintenir(room, "z", APPUI_BREF);
+          await maintenir(room, "z", 30);
         });
         assert.equal(n, 2);
       });
@@ -185,4 +178,48 @@ describe("aptitudes : cadence (intégration)", function () {
       assert.ok(deplacement > 250 && deplacement < 900, `déplacement de ${Math.round(deplacement)} px (attendu ≈ 500)`);
     });
   });
+});
+
+/**
+ * Appui plus court qu'une image (domain/entrees, clavierRecu) : appui et relâchement envoyés ensemble
+ * arrivent entre deux images du serveur. Serveur en temps réel (une image toutes les 16,7 ms) pour que
+ * le cas se produise à coup sûr : en ×8 (ADR-006), une image tombe souvent entre les deux messages.
+ * Avant le correctif, l'appui était perdu 5 fois sur 6.
+ */
+describe("aptitudes : appui plus court qu'une image (intégration, temps réel)", function () {
+  this.timeout(60000);
+  let serveur: ServeurDeTest;
+  const attenteReelle = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms));
+
+  before(async function () {
+    serveur = await demarrerServeur({ env: { ACCELERATION_SIMULATION: "1" } });
+  });
+
+  after(async function () {
+    await serveur?.arreter();
+  });
+
+  for (const personnage of ["akhizonah", "huzounet"]) {
+    it(`${personnage} : Z appuyé et relâché aussitôt lance un projectile`, async function () {
+      const room = await new Client(serveur.wsUrl).joinOrCreate<EtatJeu>("game_instance", { salon: `appui-court-${personnage}-${Date.now()}`, sprite: personnage });
+      room.onMessage("*", () => undefined);
+      try {
+        await attendre(() => room.state.presences?.get(room.sessionId) !== undefined, 5000, "présence du joueur");
+        await attenteReelle(500);
+        const vus = new Set<string>();
+        const releve = setInterval(() => {
+          const projectiles = room.state.projectiles;
+          if (!projectiles) return;
+          for (const id of Array.from(projectiles.keys())) if (projectiles.get(id)?.sprite === personnage) vus.add(id);
+        }, 5);
+        room.send("inputs", { ...AU_REPOS, z: true });
+        room.send("inputs", { ...AU_REPOS, z_fin: true });
+        await attenteReelle(800);
+        clearInterval(releve);
+        assert.equal(vus.size, 1);
+      } finally {
+        await room.leave();
+      }
+    });
+  }
 });

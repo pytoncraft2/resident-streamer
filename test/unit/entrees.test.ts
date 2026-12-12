@@ -1,5 +1,5 @@
 import { strict as assert } from "assert";
-import { clavierRecu, frontsAConsommer, frontsMontants, touchesDeclenchees } from "../../src/server/domain/entrees";
+import { clavierRecu, frontsAConsommer, frontsMontants, terminerImage, touchesDeclenchees } from "../../src/server/domain/entrees";
 
 const RELACHE = { a: false, z: false, e: false, r: false, tab: false, right: false };
 
@@ -75,5 +75,105 @@ describe("domain/entrees · touches déclenchées et fronts consommés (PlayerCl
   it("fronts consommés : la liste historique seulement (a_fin et les *_debut d'actions restent)", function () {
     const clavier = { left_fin: true, z_fin: true, right_fin: true, space_fin: true, right_debut: true, left_debut: true, tab_fin: true, a_fin: true, z_debut: true };
     assert.deepEqual(frontsAConsommer(clavier), ["left_fin", "z_fin", "right_fin", "space_fin", "right_debut", "left_debut", "tab_fin"]);
+  });
+});
+
+/**
+ * Appui plus court qu'une image : appui et relâchement reçus entre deux images du serveur (tap très
+ * court, paquets regroupés par la latence). Avant, le second message remplaçait le premier et
+ * l'aptitude ne partait pas.
+ */
+describe("domain/entrees · appui jamais vu par une image", function () {
+  /** Une image du serveur : touches déclenchées, puis fin d'image (comme PlayerClass.preUpdate). */
+  const image = (clavier: Record<string, unknown>): { declenchees: string[]; vu: Record<string, unknown> } => {
+    const vu = { ...clavier };
+    const declenchees = touchesDeclenchees(clavier);
+    terminerImage(clavier, frontsAConsommer(clavier));
+    return { declenchees, vu };
+  };
+  const recevoir = (precedent: Record<string, unknown> | undefined, recu: Record<string, unknown>, courant?: Record<string, unknown>) =>
+    clavierRecu(precedent, recu, courant);
+
+  it("appui puis relâchement avant l'image : la touche est vue enfoncée une image, avec son front", function () {
+    const appui = { ...RELACHE, z: true };
+    let clavier = recevoir(undefined, RELACHE);
+    image(clavier);
+    clavier = recevoir(RELACHE, appui, clavier);
+    clavier = recevoir(appui, { ...RELACHE, z_fin: true }, clavier);
+    const premiere = image(clavier);
+    assert.equal(premiere.vu.z, true);
+    assert.equal(premiere.vu.z_debut, true, "front montant conservé");
+    assert.equal(premiere.vu.z_fin, false, "le relâchement attend l'image suivante");
+    assert.deepEqual(premiere.declenchees, ["Z"]);
+    clavier.z_debut = false; // consommé par l'aptitude (bombe, kunaï)
+    const seconde = image(clavier);
+    assert.equal(seconde.vu.z, false);
+    assert.equal(seconde.vu.z_fin, true, "relâchement appliqué à l'image suivante");
+    assert.equal(seconde.vu.z_debut, false, "un seul appui");
+    const troisieme = image(clavier);
+    assert.equal(troisieme.vu.z_fin, false, "z_fin consommé (liste historique)");
+    assert.deepEqual(troisieme.declenchees, []);
+  });
+
+  it("touche lue par son état (A, input.a) : elle aussi vue une image", function () {
+    const appui = { ...RELACHE, a: true };
+    let clavier = recevoir(undefined, RELACHE);
+    image(clavier);
+    clavier = recevoir(RELACHE, appui, clavier);
+    clavier = recevoir(appui, { ...RELACHE, a_fin: true }, clavier);
+    assert.equal(image(clavier).vu.a, true);
+    const apres = image(clavier).vu;
+    assert.equal(apres.a, false);
+    assert.equal(apres.a_fin, true);
+  });
+
+  it("front montant non vu conservé quand une autre touche change avant l'image", function () {
+    let clavier = recevoir(undefined, RELACHE);
+    image(clavier);
+    const zTenu = { ...RELACHE, z: true };
+    clavier = recevoir(RELACHE, zTenu, clavier);
+    clavier = recevoir(zTenu, { ...zTenu, right: true }, clavier);
+    const vu = image(clavier).vu;
+    assert.equal(vu.z_debut, true);
+    assert.equal(vu.right, true);
+    assert.equal(clavier.z, true, "touche toujours tenue : pas de relâchement différé");
+    assert.equal(image(clavier).vu.z, true);
+  });
+
+  it("appui, relâchement puis nouvel appui avant l'image : touche tenue, pas de relâchement différé", function () {
+    let clavier = recevoir(undefined, RELACHE);
+    image(clavier);
+    const zTenu = { ...RELACHE, z: true };
+    clavier = recevoir(RELACHE, zTenu, clavier);
+    clavier = recevoir(zTenu, RELACHE, clavier);
+    clavier = recevoir(RELACHE, zTenu, clavier);
+    image(clavier);
+    assert.equal(image(clavier).vu.z, true);
+  });
+
+  it("message déjà vu par une image : remplacé comme avant (B7 inchangé)", function () {
+    let clavier = recevoir(undefined, RELACHE);
+    const zTenu = { ...RELACHE, z: true };
+    clavier = recevoir(RELACHE, zTenu, clavier);
+    image(clavier);
+    clavier = recevoir(zTenu, RELACHE, clavier);
+    const vu = image(clavier).vu;
+    assert.equal(vu.z, false);
+    assert.equal(vu.z_debut, false);
+  });
+
+  it("maintien : un seul front montant, même si d'autres messages arrivent entre les images", function () {
+    let clavier = recevoir(undefined, RELACHE);
+    image(clavier);
+    const zTenu = { ...RELACHE, z: true };
+    clavier = recevoir(RELACHE, zTenu, clavier);
+    let fronts = 0;
+    for (const autre of [{ right: true }, { left: true }, {}]) {
+      if (image(clavier).vu.z_debut === true) fronts++;
+      clavier.z_debut = false; // consommé par l'aptitude (bombe, kunaï, dash)
+      clavier = recevoir(zTenu, { ...zTenu, ...autre }, clavier);
+    }
+    if (image(clavier).vu.z_debut === true) fronts++;
+    assert.equal(fronts, 1);
   });
 });

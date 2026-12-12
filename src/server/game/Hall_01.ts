@@ -119,8 +119,9 @@ export default class GameRooms extends Room {
     // Message `inputs` (contrat partagé MessagesVersJeu) : reçu comme non fiable, vérifié par clavierRecu.
     this.onMessage("inputs", (client, message: Recu<ClavierEnvoye>) => {
       const joueur = this.donnes[client.sessionId]
-      // Fronts montants calculés par le serveur (B7) à partir du dernier message reçu tel quel.
-      joueur.clavier = clavierRecu(joueur.dernierMessage, message)
+      // Fronts montants calculés par le serveur (B7) à partir du dernier message reçu tel quel ;
+      // ce que le clavier courant contenait sans avoir été vu par une image est conservé.
+      joueur.clavier = clavierRecu(joueur.dernierMessage, message, joueur.clavier)
       joueur.dernierMessage = message
     })
 

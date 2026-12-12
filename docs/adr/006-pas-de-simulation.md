@@ -55,7 +55,7 @@ Le facteur ×8 est retenu par défaut. Au-delà, le temps fixe domine (compilati
 
 L'accélération a révélé trois fragilités dans les tests. Elles ont été corrigées sans changer le jeu :
 - **`attendre` ne vérifiait l'état que toutes les 100 ms réelles**, soit 800 ms de jeu en ×8. Le joueur dépassait l'endroit voulu (`ia-boss`, boss_1). L'intervalle vaut désormais 100 ms de jeu.
-- **L'appui « bref » de 30 ms** (`aptitudes`) pouvait arriver, relâchement compris, entre deux images du serveur. `clavierRecu` remplace alors le clavier et le front montant est perdu. Le test utilise maintenant un tap réaliste de 100 ms de jeu. La perte d'un appui plus court qu'une image existe aussi en jeu, en cas de latence réseau : c'est **à traiter à part**, car cela change la gestion des entrées.
+- **L'appui « bref » de 30 ms** (`aptitudes`) pouvait arriver, relâchement compris, entre deux images du serveur. `clavierRecu` remplace alors le clavier et le front montant est perdu. Ce défaut existait aussi en jeu (tap très court, paquets regroupés par la latence). Il est **corrigé dans `domain/entrees.ts`** : un clavier qu'aucune image n'a vu garde ses fronts, et une touche déjà relâchée reste enfoncée une image (test d'intégration en temps réel dans `aptitudes.test.ts`). Le test garde donc son appui de 30 ms.
 - **« Joueur posé à l'étage »** (`boss-final`) était déjà vrai pendant la montée, quand le joueur traverse cette hauteur. Le test exige maintenant deux relevés à la bonne hauteur.
 
 ## Plan de retour arrière
