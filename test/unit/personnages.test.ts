@@ -11,10 +11,11 @@ describe("shared/personnages", function () {
     for (const nom of ["super_boss", "boss_1", "inconnu", "", "FAKHEAR", undefined, null, 3, {}]) assert.equal(estPersonnageJouable(nom), false);
   });
 
-  it("estPersonnageIncarnable : jouables et boss principaux, ni super_boss ni inconnu", function () {
+  it("estPersonnageIncarnable : jouables et boss, super_boss compris, jamais un inconnu", function () {
     for (const nom of [...PERSONNAGES_JOUABLES, ...BOSS_INCARNABLES]) assert.equal(estPersonnageIncarnable(nom), true);
     for (const nom of BOSS_INCARNABLES) assert.equal(estBossIncarnable(nom), true);
-    for (const nom of ["super_boss", "inconnu", "", "fakhear", undefined]) assert.equal(estBossIncarnable(nom), false);
-    for (const nom of ["super_boss", "inconnu", "", undefined]) assert.equal(estPersonnageIncarnable(nom), false);
+    assert.equal(estBossIncarnable("super_boss"), true);
+    for (const nom of ["inconnu", "", "fakhear", undefined]) assert.equal(estBossIncarnable(nom), false);
+    for (const nom of ["inconnu", "", "SUPER_BOSS", undefined]) assert.equal(estPersonnageIncarnable(nom), false);
   });
 });

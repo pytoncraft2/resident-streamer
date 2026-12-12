@@ -11,8 +11,13 @@ import { ClavierEnvoye, OptionsJeu } from "../../src/shared/messages";
 import { EtatPresence } from "../../src/shared/etats";
 import { BOSS_INCARNABLES } from "../../src/shared/personnages";
 
+interface ProjectileVue {
+  readonly sprite?: string;
+  readonly _frame?: string;
+}
 interface EtatJeu {
   readonly presences?: { get(cle: string): EtatPresence | undefined; values(): IterableIterator<EtatPresence> };
+  readonly projectiles?: { get(cle: string): ProjectileVue | undefined; keys(): IterableIterator<string>; values(): IterableIterator<ProjectileVue> };
 }
 
 const AU_REPOS: ClavierEnvoye = {
@@ -53,6 +58,42 @@ describe("incarnation d'un boss (INCARNER_BOSS=1, intégration)", function () {
       } finally {
         await room.leave();
       }
+    }
+  });
+
+  it("super_boss incarné : visible, mobile, sans trône à lui ; un appui sur Z lance un seul PC, qui ne le vise pas", async function () {
+    const { room, historique } = await rejoindre("super_boss");
+    try {
+      await attendre(() => historique.some((p) => p.commandes?.Z === "pc"), 4000, "commandes de super_boss");
+      room.send("inputs", AU_REPOS);
+      await pause(1500);
+      const moi = (): EtatPresence | undefined => room.state.presences?.get(room.sessionId);
+      assert.equal(moi()?.alpha, 1, "visible (le boss de l'IA, lui, reste invisible sur son trône)");
+      const vieDepart = moi()?.vie;
+      const xDepart = moi()?.x ?? 0;
+      room.send("inputs", { ...AU_REPOS, right: true, right_debut: true });
+      await attendre(() => (moi()?.x ?? xDepart) > xDepart + 100, 3000, "déplacement vers la droite");
+      room.send("inputs", AU_REPOS);
+      await pause(300);
+
+      const pcs = new Set<string>();
+      const releve = setInterval(() => {
+        const projectiles = room.state.projectiles;
+        if (!projectiles) return;
+        for (const id of Array.from(projectiles.keys())) if (projectiles.get(id)?._frame === "pc") pcs.add(id);
+      }, 2);
+      room.send("inputs", { ...AU_REPOS, z: true });
+      await pause(1000); // maintenu : un seul PC (un appui = une action)
+      room.send("inputs", AU_REPOS);
+      await pause(1500);
+      clearInterval(releve);
+      assert.equal(pcs.size, 1, `${pcs.size} PC lancés`);
+      assert.equal(moi()?.vie, vieDepart, "le PC du joueur ne vise pas son propre camp");
+      const trone = Array.from(room.state.projectiles?.values() ?? []).filter((p) => p.sprite === "super_boss" && p._frame !== "pc");
+      assert.equal(trone.length, 0, "aucun trône créé pour le boss incarné");
+      assert.doesNotMatch(serveur.journal(), /TypeError|Error/, "erreur dans le journal du serveur");
+    } finally {
+      await room.leave();
     }
   });
 

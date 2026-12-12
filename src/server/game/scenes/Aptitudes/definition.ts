@@ -40,10 +40,16 @@ export interface Aptitude<P> {
   readonly action: Action<P>;
 }
 
+/** Circonstances de la création d'un personnage, transmises à son `initialiser`. */
+export interface ContexteCreation {
+  /** Vrai pour un joueur, boss incarné compris (`INCARNER_BOSS=1`) ; faux pour un boss piloté par l'IA. */
+  readonly piloteParJoueur: boolean;
+}
+
 /** Entrée du registre pour un personnage : forme historique lue par `PlayerClass`. */
 export type AptitudesPersonnage<P> = {
   /** Réglages à la création du personnage (vie, dégâts, déplacements propres…). */
-  StatsSupplementaire: (personnage: P, registre: RegistreAptitudes<P>) => void;
+  StatsSupplementaire: (personnage: P, registre: RegistreAptitudes<P>, contexte: ContexteCreation) => void;
   A?: Action<P>;
   Z?: Action<P>;
   E?: Action<P>;
@@ -106,7 +112,7 @@ export function imageQuiBlesse(animations: readonly AnimationPersonnage[], cle: 
 
 export interface DefinitionPersonnage<P> {
   /** Réglages à la création (vie, dégâts, déplacements propres…) ; reçoit le registre complet. */
-  readonly initialiser?: (personnage: P, registre: RegistreAptitudes<P>) => void;
+  readonly initialiser?: (personnage: P, registre: RegistreAptitudes<P>, contexte: ContexteCreation) => void;
   /** Aptitudes par touche d'action. */
   readonly touches: Readonly<Partial<Record<ToucheCommande, Aptitude<P>>>>;
   /** IA d'un boss. */

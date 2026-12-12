@@ -929,13 +929,15 @@ export default class Jeu extends Phaser.Scene {
 						// this.cameras.main.startFollow(player, false, 1, 0.1, 0, 190);  //
 						(player as any).sprite_fusion = this.add
 							.sprite(0, 45, `icons_atlas`, `icon_${sprite}`)
-							.setScale(0.3983080418637645, 0.3983080418637645);
+							.setScale(0.3983080418637645, 0.3983080418637645)
+							.setVisible(this.aUneIcone(sprite));
 
 						this.interface_joueur.add((player as any).sprite_fusion)
 
 						const petitIconJoueur = this.add
 							.sprite(75, 80, `icons_atlas`, `icon_${sprite}`)
 							.setScale(0.16275708974409425, 0.16275708974409425)
+							.setVisible(this.aUneIcone(sprite))
 						this.interface_joueur.add(petitIconJoueur)
 
 
@@ -1131,8 +1133,18 @@ export default class Jeu extends Phaser.Scene {
 			yoyo: true,
 			onYoyo: () => {
 				icon.setFrame(`icon_${sprite_fusion}`)
+				icon.setVisible(this.aUneIcone(sprite_fusion))
 			}
 		});
+	}
+
+	/**
+	 * Vrai si `icons_atlas` a l'icône du personnage. super_boss n'en a pas (boss incarné, fusion) :
+	 * sans ce contrôle, Phaser afficherait l'atlas entier à la place de l'icône manquante.
+	 */
+	aUneIcone(sprite: string | undefined): boolean {
+		if (sprite === undefined) return false
+		return this.textures.get('icons_atlas').has(`icon_${sprite}`)
 	}
 
 	animationBossKO(id: any) {

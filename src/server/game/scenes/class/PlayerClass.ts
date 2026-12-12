@@ -80,7 +80,7 @@ import { campDe } from "../../camps"
      this.vie = stats.vie
      this.degat = stats.degat
      this.vel = stats.vitesse
-     Aptitudes[this.sprite].StatsSupplementaire.call(self, self, Aptitudes)
+     Aptitudes[this.sprite].StatsSupplementaire.call(self, self, Aptitudes, { piloteParJoueur: !auto })
      // Interface (noms des aptitudes) pour une entité pilotée par un joueur, boss incarné compris.
      if (!auto) {
        this.scene.time.delayedCall(100, () => {

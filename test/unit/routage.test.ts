@@ -15,12 +15,13 @@ describe("client/utils/routage · destinationDepuisUrl", function () {
     assert.deepEqual(destinationDepuisUrl("salon1", "fakhear"), { ecran: "Jeu", salon: "salon1", personnage: "fakhear" });
   });
 
-  it("boss principal : directement en jeu (incarnation, acceptée par le serveur avec INCARNER_BOSS=1)", function () {
+  it("boss : directement en jeu (incarnation, acceptée par le serveur avec INCARNER_BOSS=1)", function () {
     assert.deepEqual(destinationDepuisUrl("test", "twitchman"), { ecran: "Jeu", salon: "test", personnage: "twitchman" });
+    assert.deepEqual(destinationDepuisUrl("test", "super_boss"), { ecran: "Jeu", salon: "test", personnage: "super_boss" });
   });
 
-  it("personnage inconnu ou boss final : le lobby, pas une partie que le serveur refuserait", function () {
-    for (const p of ["xyz", "super_boss", "", "FAKHEAR"]) {
+  it("personnage inconnu : le lobby, pas une partie que le serveur refuserait", function () {
+    for (const p of ["xyz", "", "FAKHEAR", "SUPER_BOSS"]) {
       assert.deepEqual(destinationDepuisUrl("salon1", p), { ecran: "Lobby", salon: "salon1" }, p);
     }
   });

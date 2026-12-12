@@ -1,6 +1,6 @@
 import Phaser from "phaser";
 import TJoueur from "../types/Joueur";
-import { AnimationPersonnage, definirPersonnage } from "./definition";
+import { AnimationPersonnage, ContexteCreation, definirPersonnage, Entree } from "./definition";
 import Trone from "../class/elements/TroneClass";
 import PcClass from "../class/elements/PcClass";
 import { abscissesPluie, arbreBossFinal, REGLAGES_BOSS_FINAL } from "../../../ia/bosses/super_boss";
@@ -14,8 +14,12 @@ import { demarrerIA } from "../../ia/pilote";
  * Rangées détruites : le siège disparaît, le boss apparaît, vulnérable, et
  * passe en phase « Envol » : il plane, pique sur les joueurs (A) et contre-attaque quand on le frappe (E).
  * À mi-vie, phase « Rage » : même combat, plus rapide, avec une pluie de PC (R).
+ *
+ * Incarné par un joueur (`INCARNER_BOSS=1`) : ni trône ni attente de la révélation, il joue
+ * directement sa forme en vol, visible et vulnérable (`initialiserIncarne`).
  */
-export function initialiser(personnage: TJoueur | any, _Aptitudes: any) {
+export function initialiser(personnage: TJoueur | any, _Aptitudes: any, contexte: ContexteCreation) {
+  if (contexte.piloteParJoueur) return initialiserIncarne(personnage)
   personnage.setActive(false)
   personnage.invulnerable = true
   personnage.setAlpha(0)
@@ -102,13 +106,8 @@ function finDuTrone(personnage: any) {
   personnage.setAlpha(1)
   // La dernière rangée est sous le sol de l'étage : le boss réapparaît en vol au-dessus du siège.
   personnage.setPosition(siege.x, REGLAGES_BOSS_FINAL.yVol)
-  // Les frames du vol et de la contre-attaque sont bien plus larges que le boss (jusqu'à 779 px, ailes
-  // comprises) : sans recentrage, le corps physique reste décalé de plusieurs centaines de px.
-  const recentrer = () => personnage.body?.setSize(...TAILLE_CORPS_BOSS, true)
-  for (const evenement of [Phaser.Animations.Events.ANIMATION_START, Phaser.Animations.Events.ANIMATION_UPDATE, Phaser.Animations.Events.ANIMATION_COMPLETE])
-    personnage.on(evenement, recentrer)
+  recentrerLeCorps(personnage)
   personnage.play('super_boss_vole')
-  recentrer()
   // Heure du dernier coup reçu, perçue par l'IA pour contre-attaquer.
   const dommage = personnage.dommage.bind(personnage)
   personnage.dommage = (puissance: number) => {
@@ -117,22 +116,59 @@ function finDuTrone(personnage: any) {
   }
 }
 
-/** Joueurs à moins de `rayon` px du boss. */
+/**
+ * Les frames du vol et de la contre-attaque sont bien plus larges que le boss (jusqu'à 779 px, ailes
+ * comprises) : sans recentrage, le corps physique reste décalé de plusieurs centaines de px.
+ */
+function recentrerLeCorps(personnage: any) {
+  const recentrer = () => personnage.body?.setSize(...TAILLE_CORPS_BOSS, true)
+  for (const evenement of [Phaser.Animations.Events.ANIMATION_START, Phaser.Animations.Events.ANIMATION_UPDATE, Phaser.Animations.Events.ANIMATION_COMPLETE])
+    personnage.on(evenement, recentrer)
+  recentrer()
+}
+
+/** Boss incarné par un joueur : forme en vol d'emblée, sans trône, visible et vulnérable. */
+function initialiserIncarne(personnage: any) {
+  personnage.rangees = []
+  personnage.invulnerable = false
+  personnage.setAlpha(1)
+  recentrerLeCorps(personnage)
+  personnage.play('super_boss_vole')
+}
+
+/** Entités du camp visé par le boss : les joueurs (IA), les boss quand un joueur l'incarne. */
+function adversaires(personnage: any): any[] {
+  return personnage.scene[personnage.cible_courante].getChildren()
+}
+
+/** Adversaires à moins de `rayon` px du boss. */
 function joueursProches(personnage: any, rayon: number): any[] {
-  return personnage.scene.players.getChildren().filter((joueur: any) =>
-    Math.hypot(joueur.x - personnage.x, joueur.y - personnage.y) < rayon)
+  return adversaires(personnage).filter((joueur: any) =>
+    typeof joueur.dommage === "function" && Math.hypot(joueur.x - personnage.x, joueur.y - personnage.y) < rayon)
+}
+
+/**
+ * Un appui = une action pour un joueur (B7) : front `<touche>_debut` calculé par le serveur, consommé
+ * ici. L'IA, dont l'intention ne porte pas de front (`{ a: true }`), déclenche une action par intention.
+ */
+function declenche(input: Entree, touche: "a" | "z" | "e" | "r"): boolean {
+  const front = `${touche}_debut`
+  if (input[front] === undefined) return input[touche] === true
+  if (input[front] !== true) return false
+  input[front] = false
+  return true
 }
 
 /** Phase « Envol » : impact du piqué, qui blesse les joueurs proches. */
-export function impact(personnage: TJoueur | any, _input: any) {
-  if (!personnage.scene) return
+export function impact(personnage: TJoueur | any, input: Entree) {
+  if (!personnage.scene || !declenche(input, "a")) return
   for (const joueur of joueursProches(personnage, REGLAGES_BOSS_FINAL.rayonPique)) joueur.dommage(REGLAGES_BOSS_FINAL.degatPique)
 }
 
 /** Phase « Envol » : contre-attaque après un coup reçu, une onde qui blesse les joueurs proches. */
-export function contreattaque(personnage: TJoueur | any, _input: any) {
+export function contreattaque(personnage: TJoueur | any, input: Entree) {
   const scene = personnage.scene
-  if (!scene) return
+  if (!scene || !declenche(input, "e")) return
   personnage.play('super_boss_contreattaque')
   scene.time.delayedCall(REGLAGES_BOSS_FINAL.delaiContreAttaque, () => {
     if (!personnage.scene) return
@@ -141,24 +177,25 @@ export function contreattaque(personnage: TJoueur | any, _input: any) {
 }
 
 /** Phase « Trône » : lance un PC vers le joueur le plus proche, depuis le siège. */
-export function pc(personnage: TJoueur | any, _input: any) {
+export function pc(personnage: TJoueur | any, input: Entree) {
   const scene = personnage.scene
-  const cible = scene.physics.closest(personnage, scene.players.getChildren())
+  if (!scene || !declenche(input, "z")) return
+  const cible = scene.physics.closest(personnage, adversaires(personnage))
   if (!cible) return
   new PcClass(scene, personnage.x, personnage.y, `pc-${(Math.random() + 1).toString(36).substring(7)}`, { x: cible.x, y: cible.y },
-    REGLAGES_BOSS_FINAL.vitessePc, REGLAGES_BOSS_FINAL.degatPc, REGLAGES_BOSS_FINAL.dureePc)
+    REGLAGES_BOSS_FINAL.vitessePc, REGLAGES_BOSS_FINAL.degatPc, REGLAGES_BOSS_FINAL.dureePc, personnage.cible_courante)
 }
 
 /** Phase « Rage » : pluie de PC qui tombent du plafond autour du joueur le plus proche. */
-export function pluie(personnage: TJoueur | any, _input: any) {
+export function pluie(personnage: TJoueur | any, input: Entree) {
   const scene = personnage.scene
-  if (!scene) return
-  const cible = scene.physics.closest(personnage, scene.players.getChildren())
+  if (!scene || !declenche(input, "r")) return
+  const cible = scene.physics.closest(personnage, adversaires(personnage))
   if (!cible) return
   const { yPluie, vitessePluie, dureePluie } = REGLAGES_BOSS_FINAL.rage
   for (const x of abscissesPluie(cible.x)) {
     new PcClass(scene, x, yPluie, `pc-${(Math.random() + 1).toString(36).substring(7)}`, { x, y: cible.y },
-      vitessePluie, REGLAGES_BOSS_FINAL.degatPc, dureePluie)
+      vitessePluie, REGLAGES_BOSS_FINAL.degatPc, dureePluie, personnage.cible_courante)
   }
 }
 
@@ -215,8 +252,31 @@ const ANIMATIONS: readonly AnimationPersonnage[] = [
   { cle: "super_boss_contreattaque", prefixe: "contreattaque", images: { debut: 0, fin: 2 }, frameRate: 7, repeat: 2, yoyo: true },
 ];
 
+/**
+ * Marche du boss incarné (l'IA ne s'en sert pas) : comme la marche par défaut, mais en vol, faute
+ * d'images de marche dans son atlas.
+ */
+function voler(versLaDroite: boolean) {
+  return (personnage: TJoueur | any, input: Entree) => {
+    const debut = versLaDroite ? input.right_debut : input.left_debut
+    const fin = versLaDroite ? input.right_fin : input.left_fin
+    if (debut) {
+      personnage.setFlipX(!versLaDroite)
+      personnage.play('super_boss_vole', true)
+    } else if (fin) personnage.setVelocityX(0)
+    else personnage.setVelocityX(versLaDroite ? personnage.vel : -personnage.vel)
+  }
+}
+
+/** Battement d'ailes du boss incarné (Espace) : il s'élève. */
+function battement(personnage: TJoueur | any) {
+  personnage.setVelocityY(-700)
+  personnage.play('super_boss_vole', true)
+}
+
 export default definirPersonnage<TJoueur>({
   initialiser,
+  deplacements: { toucheDroite: voler(true), toucheGauche: voler(false), toucheEspace: battement },
   stats: { vie: REGLAGES_BOSS_FINAL.vie },
   touches: {
     A: { nom: "impact", action: impact },

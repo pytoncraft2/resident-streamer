@@ -1,6 +1,6 @@
 /**
  * Personnage accepté à la connexion (`Hall_01.onAuth`, autorité serveur) : un personnage jouable du
- * catalogue partagé ; un boss seulement avec le raccourci de développement `INCARNER_BOSS=1`.
+ * catalogue partagé ; un boss (boss final compris) seulement avec le raccourci de développement `INCARNER_BOSS=1`.
  */
 import { estBossIncarnable, estPersonnageJouable, PersonnageIncarnable } from "../../shared/personnages";
 

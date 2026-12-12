@@ -36,8 +36,8 @@ describe("Aptitudes/definition · construireRegistre", function () {
 
   it("initialiser devient StatsSupplementaire ; sans initialiser, une fonction vide (toujours appelable)", function () {
     const p: Faux = { journal: [] };
-    registre.joueur?.StatsSupplementaire(p, registre);
-    registre.boss?.StatsSupplementaire(p, registre);
+    registre.joueur?.StatsSupplementaire(p, registre, { piloteParJoueur: true });
+    registre.boss?.StatsSupplementaire(p, registre, { piloteParJoueur: false });
     assert.deepEqual(p.journal, ["init"]);
   });
 

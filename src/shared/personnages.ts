@@ -18,9 +18,9 @@ export function estPersonnageJouable(nom: unknown): nom is PersonnageJouable {
 /**
  * Boss qu'un joueur peut incarner avec le raccourci de développement `INCARNER_BOSS=1`
  * (`/<salon>?p=<boss>`), pour tester leurs aptitudes à la main. Le serveur les refuse par défaut.
- * `super_boss` en est exclu : son initialisation le fige sur son trône.
+ * Incarné, `super_boss` n'a pas de trône : il joue directement sa forme en vol.
  */
-export const BOSS_INCARNABLES = ["twitchman", "boss_1", "troll", "manette"] as const;
+export const BOSS_INCARNABLES = ["twitchman", "boss_1", "troll", "manette", "super_boss"] as const;
 
 export type BossIncarnable = (typeof BOSS_INCARNABLES)[number];
 

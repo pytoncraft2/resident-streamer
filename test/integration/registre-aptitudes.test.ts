@@ -89,8 +89,10 @@ describe("registre des aptitudes (caractérisation)", function () {
   it("déplacements propres : ceux que les boss installaient à leur création", function () {
     const propres = Object.fromEntries(Object.entries(registre).map(([nom, e]) => [nom, e.deplacementsPropres]));
     assert.deepEqual(propres, {
-      akhizonah: [], fakhear: [], huzounet: [], osmosiscoop: [], super_boss: [],
+      akhizonah: [], fakhear: [], huzounet: [], osmosiscoop: [],
       boss_1: ["toucheDroite", "toucheGauche"],
+      // Vol du boss incarné (INCARNER_BOSS=1), aussi utilisé quand un joueur fusionne avec lui.
+      super_boss: ["toucheDroite", "toucheEspace", "toucheGauche"],
       manette: ["toucheEspace"],
       troll: ["toucheDroite", "toucheEspace", "toucheGauche"],
       twitchman: ["toucheEspace"],
