@@ -7,15 +7,18 @@
  * Autorité serveur : ce qu'envoie le client est décrit ici, mais le serveur le reçoit comme une
  * donnée non fiable (`Recu<…>`, valeurs `unknown`) et le vérifie.
  */
-import { PersonnageJouable } from "./personnages";
+import { PersonnageIncarnable } from "./personnages";
 
 // ─── Room de jeu (`game_instance`) ─────────────────────────────────────────────────────────────
 
 /** Options de connexion à une partie. */
 export interface OptionsJeu {
   readonly salon: string;
-  /** Vérifié par le serveur (`Hall_01.onAuth`) : un personnage hors catalogue est refusé. */
-  readonly sprite: PersonnageJouable;
+  /**
+   * Vérifié par le serveur (`Hall_01.onAuth`) : un personnage hors catalogue est refusé ; un boss
+   * n'est accepté qu'avec le raccourci de développement `INCARNER_BOSS=1`.
+   */
+  readonly sprite: PersonnageIncarnable;
 }
 
 /**

@@ -9,7 +9,7 @@ import { BOSS_FINAL, bossFinalDirect } from "../domain/progression"
 import { revelerBossFinal } from "./bossFinal"
 import { APPARITIONS_BOSS } from "../domain/carte"
 import { publierPresence } from "./publication"
-import { estPersonnageJouable } from "../../shared/personnages"
+import { personnageAccepte } from "../domain/incarnation"
 import { ClavierEnvoye, Recu } from "../../shared/messages"
 
 // Contournements de l'anomalie B1 (destruction des rooms), voir phaserHeadless.ts.
@@ -125,9 +125,10 @@ export default class GameRooms extends Room {
   /**
    * Autorité serveur : seul un personnage jouable du catalogue partagé est accepté. Avant, un nom
    * inconnu levait une exception à la création du joueur et un nom de boss était accepté.
+   * Raccourci de développement : `INCARNER_BOSS=1` accepte aussi un boss principal (domain/incarnation.ts).
    */
   onAuth(_client: Client, options: any) {
-    if (!estPersonnageJouable(options?.sprite)) throw new ServerError(400, `personnage inconnu : ${String(options?.sprite)}`)
+    if (!personnageAccepte(options?.sprite)) throw new ServerError(400, `personnage inconnu : ${String(options?.sprite)}`)
     return true
   }
 

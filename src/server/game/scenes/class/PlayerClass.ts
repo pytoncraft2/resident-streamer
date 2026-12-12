@@ -81,7 +81,8 @@ import { campDe } from "../../camps"
      this.degat = stats.degat
      this.vel = stats.vitesse
      Aptitudes[this.sprite].StatsSupplementaire.call(self, self, Aptitudes)
-     if (!(this.scene as any).room.boss[`${this.sprite}`]) {
+     // Interface (noms des aptitudes) pour une entité pilotée par un joueur, boss incarné compris.
+     if (!auto) {
        this.scene.time.delayedCall(100, () => {
          this.changeInterfaceClient(this.sprite);
        }, null, this);

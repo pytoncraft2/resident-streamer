@@ -169,7 +169,8 @@ describe("serveur (intégration)", function () {
   });
 
   describe("personnage choisi (autorité serveur, catalogue partagé)", function () {
-    for (const sprite of ["inconnu", "super_boss", ""]) {
+    // twitchman : un boss n'est accepté qu'avec le raccourci INCARNER_BOSS=1 (test/integration/incarnation.test.ts).
+    for (const sprite of ["inconnu", "super_boss", "twitchman", ""]) {
       it(`refuse la connexion avec le personnage « ${sprite} », sans erreur serveur`, async function () {
         await assert.rejects(
           new Client(serveur.wsUrl).joinOrCreate("game_instance", { salon: nouveauSalon(), sprite }),

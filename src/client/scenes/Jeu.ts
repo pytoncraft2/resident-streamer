@@ -2,7 +2,7 @@
 // You can write more code here
 export interface Initialisation {
 	salon: string;
-	personnage: PersonnageJouable;
+	personnage: PersonnageIncarnable;
 };
 
 /** États synchronisés reçus à chaque mise à jour (contrats partagés, src/shared/etats.ts). */
@@ -25,7 +25,7 @@ import * as Colyseus from "@colyseus/sdk"
 import { deepEqual } from "../components/deepEqual"
 import { URL_WS_SERVEUR } from "../utils/serveur"
 import { canalJeu, OptionsJeu } from "../../shared/messages"
-import type { PersonnageJouable } from "../../shared/personnages"
+import type { PersonnageIncarnable } from "../../shared/personnages"
 import type { EtatLigne, EtatPresence, EtatProjectile, EtatRectangle } from "../../shared/etats"
 /* END-USER-IMPORTS */
 
@@ -624,7 +624,7 @@ export default class Jeu extends Phaser.Scene {
 	salon!: string
 	keyboard!: any
 	room?: Colyseus.Room<unknown>
-	personnage!: PersonnageJouable
+	personnage!: PersonnageIncarnable
 	compte: number = 0
 	prevInputs?: { a: boolean, z: boolean, e: boolean, r: boolean, space: boolean, right: boolean, left: boolean, tab: boolean }
 	attaqueDirecte: boolean = false
