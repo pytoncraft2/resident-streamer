@@ -83,7 +83,7 @@ Vérifications : 3 tests de caractérisation (place, charge qui projette le joue
 
 ## Boss final : phase « Trône »
 
-Arbre `src/server/ia/bosses/super_boss.ts` : tant qu'il reste des rangées de trône et qu'une cible est dans la pièce centrale de l'étage → lancer un PC (aptitude Z), au plus toutes les 2 s.
+Arbre `src/server/ia/bosses/super_boss.ts` : tant qu'il reste des rangées de trône et qu'une cible est dans l'arène (au-dessus de l'étage ; avant le 2026-12-14, la pièce centrale de l'étage) → lancer un PC (aptitude Z), au plus toutes les 2 s.
 
 Ajouts :
 - brique **`recharge(nom, ms, enfant)`** ; sa mémoire est **propre à chaque boss** (fournie par le pilote), les arbres étant partagés entre les rooms ;
@@ -95,7 +95,7 @@ Vérifications : tests unitaires (recharge, arbre) ; tests d'intégration avec l
 
 ## Boss final : phase « Envol »
 
-Trône détruit, le boss apparaît en vol (y = -650, sans gravité) au-dessus de la pièce centrale. Branche « envol » de l'arbre, cible dans la pièce centrale :
+Trône détruit, le boss apparaît en vol (`yVol`, sans gravité) au-dessus de l'arène. Branche « envol » de l'arbre, cible dans l'arène :
 1. **contre-attaquer** : frappé depuis moins de 600 ms → onde (aptitude E, animation `super_boss_contreattaque`, 1 dégât à 300 px), au plus toutes les 2 s ;
 2. **reprendre son souffle** : moins de 2 s (piqué de 500 ms + 1,5 s au sol) depuis le départ du dernier piqué → ne rien faire ; c'est la fenêtre pour le frapper ;
 3. **piquer** : toutes les 4 s, piqué (`rejoindre`, action longue) jusqu'à 150 px devant la cible, du côté d'où il vient, puis impact (aptitude A, 2 dégâts à 200 px) ;
