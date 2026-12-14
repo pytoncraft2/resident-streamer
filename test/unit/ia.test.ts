@@ -6,6 +6,8 @@ import { arbreManette, COINS_MANETTE, PLACE_MANETTE } from "../../src/server/ia/
 import { arbreTroll, PLACE_TROLL } from "../../src/server/ia/bosses/troll";
 import { arbreTwitchman, COINS_TWITCHMAN, PLACE_TWITCHMAN } from "../../src/server/ia/bosses/twitchman";
 import { abscissesPluie, arbreBossFinal, REGLAGES_BOSS_FINAL } from "../../src/server/ia/bosses/super_boss";
+import { PLANCHER_ARENE, PLANCHER_ETAGE } from "../../src/server/domain/carte";
+import { ARENE, PLATEFORMES_ARENE } from "../../src/shared/arene";
 
 describe("ia/arbre · briques", function () {
   const trace: string[] = [];
@@ -269,13 +271,13 @@ describe("ia/arbre · recharge", function () {
 });
 
 describe("ia/bosses · boss final, phase « Trône »", function () {
-  const SIEGE = { x: 3000, y: -880 };
-  const DANS_LA_PIECE = { x: 2830, y: -250 };
+  const SIEGE = { x: 3000, y: PLANCHER_ARENE - 631 };
+  const DANS_LA_PIECE = { x: 2830, y: PLANCHER_ARENE - 1 };
   const percevoir = (temps: number, tronesRestants: number, cible?: { x: number; y: number }): PerceptionBoss => ({
     position: SIEGE, temps, tronesRestants, cible: cible ? { position: cible } : undefined,
   });
 
-  it("lance un PC (Z) vers une cible dans la pièce centrale, au plus une fois par recharge", function () {
+  it("lance un PC (Z) vers une cible dans l'arène, au plus une fois par recharge", function () {
     const memoire = new Map<string, number>();
     const tir = [{ type: "aptitude", nom: "Z", entree: { z: true } }];
     assert.deepEqual(decider(arbreBossFinal, percevoir(1000, 6, DANS_LA_PIECE), memoire), tir);
@@ -283,7 +285,8 @@ describe("ia/bosses · boss final, phase « Trône »", function () {
     assert.deepEqual(decider(arbreBossFinal, percevoir(1000 + REGLAGES_BOSS_FINAL.rechargePc, 6, DANS_LA_PIECE), memoire), tir);
   });
 
-  it("ne tire pas sur une cible hors de la pièce centrale", function () {
+  it("ne tire pas sur une cible hors de l'arène (antichambre, étage, rez-de-chaussée)", function () {
+    assert.deepEqual(decider(arbreBossFinal, percevoir(0, 6, { x: 2830, y: -250 })), []);
     assert.deepEqual(decider(arbreBossFinal, percevoir(0, 6, { x: 4500, y: -250 })), []);
     assert.deepEqual(decider(arbreBossFinal, percevoir(0, 6, { x: 2830, y: 756 })), []);
   });
@@ -297,7 +300,7 @@ describe("ia/bosses · boss final, phase « Trône »", function () {
 describe("ia/bosses · boss final, phase « Envol »", function () {
   const R = REGLAGES_BOSS_FINAL;
   const EN_VOL = { x: 3000, y: R.yVol };
-  const CIBLE = { x: 2500, y: -250 };
+  const CIBLE = { x: 2500, y: PLANCHER_ARENE - 1 };
   const percevoir = (temps: number, extra: Partial<PerceptionBoss> = {}): PerceptionBoss => ({
     position: EN_VOL, temps, tronesRestants: 0, cible: { position: CIBLE }, ...extra,
   });
@@ -325,11 +328,11 @@ describe("ia/bosses · boss final, phase « Envol »", function () {
     assert.deepEqual(aLaVerticale?.type === "rejoindre" && aLaVerticale.position, { x: CIBLE.x + R.ecartPique, y: CIBLE.y });
   });
 
-  it("plane sans sortir de la pièce centrale (200 px des murs)", function () {
+  it("plane sans sortir de l'arène (200 px des bords)", function () {
     const memoire = new Map<string, number>([["piquer sur la cible", 0]]);
     const temps = R.dureePique + R.pauseAuSol;
-    assert.deepEqual(decider(arbreBossFinal, percevoir(temps, { cible: { position: { x: 1800, y: -250 } } }), memoire)[1], plane(1989));
-    assert.deepEqual(decider(arbreBossFinal, percevoir(temps, { cible: { position: { x: 3800, y: -250 } } }), memoire)[1], plane(3602));
+    assert.deepEqual(decider(arbreBossFinal, percevoir(temps, { cible: { position: { x: 800, y: PLANCHER_ARENE - 1 } } }), memoire)[1], plane(983));
+    assert.deepEqual(decider(arbreBossFinal, percevoir(temps, { cible: { position: { x: 4800, y: PLANCHER_ARENE - 1 } } }), memoire)[1], plane(4609));
   });
 
   it("contre-attaque (E) juste après un coup reçu, au plus une fois par recharge", function () {
@@ -345,14 +348,34 @@ describe("ia/bosses · boss final, phase « Envol »", function () {
     assert.deepEqual(intentions, [vers(true), pique]);
   });
 
-  it("ne fait rien si la cible n'est pas dans la pièce centrale", function () {
+  it("ne fait rien si la cible n'est pas dans l'arène", function () {
+    assert.deepEqual(decider(arbreBossFinal, percevoir(0, { cible: { position: { x: 2830, y: -250 } } })), []);
     assert.deepEqual(decider(arbreBossFinal, percevoir(0, { cible: { position: { x: 4500, y: -250 } } })), []);
+  });
+});
+
+describe("ia/bosses · boss final, hauteurs dans l'arène", function () {
+  const R = REGLAGES_BOSS_FINAL;
+  /** Ordonnée où se tient un personnage sur un rectangle dont le milieu est à `y` (comme l'étage : -66 → -249). */
+  const debout = (y: number): number => y + (PLANCHER_ARENE - ARENE.sol);
+
+  it("vole sous le plafond de l'arène, hors d'atteinte des personnages debout sur la plateforme la plus haute", function () {
+    const plusHaute = Math.min(...PLATEFORMES_ARENE.map((p) => debout(p.y)));
+    // Même écart qu'à l'origine entre l'étage et le vol (-249 → -650) : hors d'atteinte depuis la plateforme.
+    assert.ok(R.yVol > ARENE.plafond && plusHaute - R.yVol >= 400, `yVol = ${R.yVol}, plateforme la plus haute : ${plusHaute}`);
+  });
+
+  it("la pluie part du plafond de l'arène, la traverse jusqu'au sol mais n'atteint pas l'étage", function () {
+    const { yPluie, vitessePluie, dureePluie } = R.rage;
+    assert.ok(yPluie > ARENE.plafond && yPluie < ARENE.plafond + 200, `yPluie = ${yPluie}`);
+    const arrivee = yPluie + (vitessePluie * dureePluie) / 1000;
+    assert.ok(arrivee > PLANCHER_ARENE && arrivee < PLANCHER_ETAGE, `arrivée de la pluie : ${arrivee}`);
   });
 });
 
 describe("ia/bosses · boss final, phase « Rage »", function () {
   const R = REGLAGES_BOSS_FINAL;
-  const CIBLE = { x: 2500, y: -250 };
+  const CIBLE = { x: 2500, y: PLANCHER_ARENE - 1 };
   const percevoir = (temps: number, vie: number, extra: Partial<PerceptionBoss> = {}): PerceptionBoss => ({
     position: { x: 3000, y: R.yVol }, temps, tronesRestants: 0, vie, cible: { position: CIBLE }, ...extra,
   });
@@ -388,8 +411,8 @@ describe("ia/bosses · boss final, phase « Rage »", function () {
     assert.deepEqual(typesEtNoms(1000, R.rage.seuilVie, new Map(), { dernierCoup: 900 }), ["orienter", "aptitude E"]);
   });
 
-  it("la pluie tombe autour de la cible sans sortir de la pièce centrale", function () {
+  it("la pluie tombe autour de la cible sans sortir de l'arène", function () {
     assert.deepEqual(abscissesPluie(2800), [2350, 2650, 2950, 3250]);
-    assert.deepEqual(abscissesPluie(1900), [1989, 1989, 2050, 2350]);
+    assert.deepEqual(abscissesPluie(1000), [983, 983, 1150, 1450]);
   });
 });

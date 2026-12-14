@@ -5,7 +5,7 @@
  * décision suivante attend la fin de l'action puis `periode` ms ; arrêt définitif quand le boss est vaincu.
  */
 import Phaser from "phaser";
-import { ArbreBoss, decider, Intention, PerceptionBoss } from "../../ia/boss";
+import { ArbreBoss, decider, Intention, PerceptionBoss, Point } from "../../ia/boss";
 import { TraceArbre } from "../../ia/arbre";
 import { formaterDecision, traceIaActive } from "../../ia/trace";
 
@@ -32,6 +32,11 @@ export interface OptionsPilote {
   surVaincu?: () => void;
   /** Données de perception propres à ce boss (ex. rangées de trône restantes, dernier coup reçu). */
   percevoir?: () => Pick<PerceptionBoss, "tronesRestants" | "dernierCoup" | "vie">;
+  /**
+   * Joueurs que le boss peut prendre pour cible (par défaut : tous). La cible perçue est le plus
+   * proche d'entre eux : sans ce filtre, un joueur proche hors de la pièce masque ceux qui y sont.
+   */
+  ciblable?: (joueur: Point) => boolean;
 }
 
 /**
@@ -136,7 +141,10 @@ export function demarrerIA(boss: BossPilote, arbre: ArbreBoss, options: OptionsP
     let actionLongue = false;
     // Un boss inactif (boss final avant sa révélation) ne décide rien.
     if (boss.body && boss.active && scene.players.getLength() > 0) {
-      const plusProche = scene.physics.closest(boss, scene.players.getChildren()) as Phaser.GameObjects.GameObject & Phaser.Types.Math.Vector2Like | null;
+      const joueurs = scene.players.getChildren() as (Phaser.GameObjects.GameObject & Point)[];
+      const ciblable = options.ciblable;
+      const candidats = ciblable ? joueurs.filter((joueur) => ciblable(joueur)) : joueurs;
+      const plusProche = candidats.length > 0 ? scene.physics.closest(boss, candidats) as Phaser.GameObjects.GameObject & Phaser.Types.Math.Vector2Like | null : null;
       const perception: PerceptionBoss = {
         position: { x: boss.x, y: boss.y },
         cible: plusProche && plusProche.x !== undefined && plusProche.y !== undefined ? { position: { x: plusProche.x, y: plusProche.y } } : undefined,

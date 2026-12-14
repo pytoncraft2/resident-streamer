@@ -4,6 +4,7 @@ import { statsDe } from "../../Aptitudes/definition"
 import { ANIMATIONS_COMMUNES } from "../../Animations/communes"
 import { AnimationJoueur, setAnimation } from "../../Animations/AnimationJoueur"
 import TJoueur from "../../types/Joueur"
+import type Hall from "../../hall"
 
 export default class CloneClass extends Phaser.Physics.Arcade.Sprite {
   id: any
@@ -40,8 +41,7 @@ export default class CloneClass extends Phaser.Physics.Arcade.Sprite {
     // this.scene.add.existing(this)
     scene.physics.add.existing(this);
     this.ClientID = id
-    //@ts-ignore
-    this.scene.physics.add.collider([this.scene.platforme, this.scene.platforme_droite, this.scene.platforme_gauche, this.scene.platforme_haut, this.scene.platforme_haut_gauche, this.scene.platforme_haut_droite], this)
+    this.scene.physics.add.collider((this.scene as Hall).plateformes, this)
 
     // Clone de huzounet : animations communes + celles de huzounet.
     AnimationJoueur(this.anims, [...ANIMATIONS_COMMUNES, ...(huzounet.animations ?? [])])

@@ -2,6 +2,7 @@ import { canalJeu } from "../../../shared/messages"
 import { APPARITION_JOUEUR } from "../../domain/carte"
 import PlayerClass from "./class/PlayerClass"
 import { formaterDuree } from "../../domain/temps"
+import { PLATEFORMES_ARENE, SOL_ARENE } from "../../../shared/arene"
 
 /**
  * Serveur Phaser 3 Epreuve 1
@@ -24,6 +25,8 @@ export default class Hall extends Phaser.Scene {
   rect: any
   platforme_haut: Phaser.GameObjects.Rectangle
   platforme_haut_gauche: Phaser.GameObjects.Rectangle
+  /** Tous les sols et plateformes (rez-de-chaussée, étage, arène) : à utiliser pour toute collision avec le sol. */
+  plateformes: Phaser.GameObjects.Rectangle[] = []
   platforme_haut_droite: Phaser.GameObjects.Rectangle
   platforme_gauche: Phaser.GameObjects.Rectangle
   platforme_droite: Phaser.GameObjects.Rectangle
@@ -149,7 +152,15 @@ export default class Hall extends Phaser.Scene {
     this.physics.add.existing(platforme_haut, true);
     this.physics.add.existing(platforme_haut_gauche, true);
     this.physics.add.existing(platforme_haut_droite, true);
-    let listePlatforme = this.physics.add.collider([platforme, platforme_droite, platforme_gauche, platforme_haut, platforme_haut_gauche, platforme_haut_droite], [this.players, this.enemies]);
+    // Arène du boss final, au-dessus de l'étage : sol et plateformes (src/shared/arene.ts), même épaisseur que les sols.
+    const plateformesArene = [SOL_ARENE, ...PLATEFORMES_ARENE].map(({ x, y, largeur }) => {
+      const rectangle = this.add.rectangle(x, y, largeur, 11).setOrigin(0, 0.5)
+      rectangle.setData('piece', 'arene')
+      this.physics.add.existing(rectangle, true)
+      return rectangle
+    })
+    this.plateformes = [platforme, platforme_droite, platforme_gauche, platforme_haut, platforme_haut_gauche, platforme_haut_droite, ...plateformesArene]
+    let listePlatforme = this.physics.add.collider(this.plateformes, [this.players, this.enemies]);
 
     this.colisionShurikenEnnemie = this.physics.add.collider(this.groupeBoulesHuzounet, this.enemies,
       function (_boule: Phaser.Physics.Arcade.Sprite, _ennemie: any) {

@@ -3,14 +3,14 @@
  *
  *   boss final : sélecteur
  *     ├─ trône : séquence
- *     │    [rangées de trône restantes > 0] → [cible dans la pièce centrale de l'étage ?]
+ *     │    [rangées de trône restantes > 0] → [cible dans l'arène ?]
  *     │    → recharge (rechargePc) → lancer un PC vers la cible (aptitude Z)
  *     ├─ rage : séquence
- *     │    [trône détruit] → [vie ≤ rage.seuilVie] → [cible dans la pièce centrale ?] → se tourner vers elle →
+ *     │    [trône détruit] → [vie ≤ rage.seuilVie] → [cible dans l'arène ?] → se tourner vers elle →
  *     │    combat en vol au rythme de la rage, avec la pluie de PC (aptitude R, recharge rage.rechargePluie)
  *     │    juste après la contre-attaque
  *     └─ envol : séquence
- *          [trône détruit] → [cible dans la pièce centrale ?] → se tourner vers elle →
+ *          [trône détruit] → [cible dans l'arène ?] → se tourner vers elle →
  *          combat en vol : sélecteur
  *            ├─ [frappé depuis peu] → recharge (rechargeContreAttaque) → contre-attaque (aptitude E)
  *            ├─ [piqué récent : encore au sol] → reprendre son souffle (ne rien faire)
@@ -41,8 +41,12 @@ export const REGLAGES_BOSS_FINAL = {
   hauteurRangee: 130,
   /** Délai minimal entre deux rangées qui tombent, en ms (une explosion ou un projectile touche plusieurs fois). */
   delaiEntreChutes: 400,
-  /** Altitude de vol pendant la phase « Envol » (sol de l'étage : y ≈ -250). */
-  yVol: -650,
+  /**
+   * Altitude de vol pendant la phase « Envol » : hors d'atteinte des personnages debout sur la
+   * plateforme la plus haute de l'arène (y ≈ -2155), avec l'écart d'origine entre l'étage et le vol
+   * (401 px) ; sol de l'arène : y ≈ -1255, plafond : -3080, départ de la pluie : -3000.
+   */
+  yVol: -2556,
   /** Durée d'un déplacement en vol au-dessus de la cible, en ms. */
   dureePlane: 700,
   /** Délai minimal entre deux piqués, en ms (mesuré au départ du piqué). */
@@ -82,12 +86,12 @@ export const REGLAGES_BOSS_FINAL = {
     rechargePluie: 5000,
     /** Écarts horizontaux des PC de la pluie autour de la cible, en px (fixes : comportement reproductible). */
     ecartsPluie: [-450, -150, 150, 450],
-    /** Hauteur d'où tombent les PC (plafond de la pièce centrale). */
-    yPluie: -1000,
+    /** Hauteur d'où tombent les PC (plafond de l'arène). */
+    yPluie: -3000,
     /** Vitesse de chute d'un PC de la pluie, en px/s. */
     vitessePluie: 450,
-    /** Durée de vie d'un PC de la pluie, en ms (assez pour traverser la pièce, pas pour atteindre le rez-de-chaussée). */
-    dureePluie: 2000,
+    /** Durée de vie d'un PC de la pluie, en ms (assez pour traverser l'arène, pas pour atteindre l'étage). */
+    dureePluie: 4000,
   },
 } as const;
 
@@ -99,14 +103,14 @@ interface RythmeVol {
   readonly dureePlane: number;
 }
 
-/** Pièce centrale de l'étage, entre celle de troll (x < 1789) et celle de manette (x > 3802). */
+/** Arène du boss final, au-dessus de l'étage (`src/shared/arene.ts`). */
 export const PIECE_BOSS_FINAL: Zone = PIECES.super_boss;
 
-/** Abscisses des PC d'une pluie autour d'une abscisse, sans sortir de la pièce centrale. */
+/** Abscisses des PC d'une pluie autour d'une abscisse, sans sortir de l'arène. */
 export function abscissesPluie(x: number): number[] {
   return REGLAGES_BOSS_FINAL.rage.ecartsPluie.map((ecart) => xDansLaPiece(x + ecart));
 }
-/** Marge aux murs de la pièce centrale pendant le vol, en px. */
+/** Marge aux bords de l'arène pendant le vol, en px. */
 const MARGE_VOL = 200;
 
 const PIQUE = "piquer sur la cible";
@@ -184,7 +188,7 @@ export const arbreBossFinal: ArbreBoss = selecteur(
   sequence(
     "trône",
     condition("trône encore debout", enPhaseTrone),
-    condition("cible dans la pièce centrale", cibleDansLaPiece),
+    condition("cible dans l'arène", cibleDansLaPiece),
     recharge(
       "lancer un PC",
       REGLAGES_BOSS_FINAL.rechargePc,
@@ -195,7 +199,7 @@ export const arbreBossFinal: ArbreBoss = selecteur(
     "rage",
     condition("trône détruit", (c) => !enPhaseTrone(c)),
     condition("à mi-vie", enRage),
-    condition("cible dans la pièce centrale", cibleDansLaPiece),
+    condition("cible dans l'arène", cibleDansLaPiece),
     action("se tourner vers la cible", (c) => c.intentions.push({ type: "orienter", versLaGauche: cibleAGauche(c) })),
     combatEnVol("attaque enragée", REGLAGES_BOSS_FINAL.rage, recharge(
       "pluie de PC",
@@ -206,7 +210,7 @@ export const arbreBossFinal: ArbreBoss = selecteur(
   sequence(
     "envol",
     condition("trône détruit", (c) => !enPhaseTrone(c)),
-    condition("cible dans la pièce centrale", cibleDansLaPiece),
+    condition("cible dans l'arène", cibleDansLaPiece),
     action("se tourner vers la cible", (c) => c.intentions.push({ type: "orienter", versLaGauche: cibleAGauche(c) })),
     combatEnVol("attaque en vol", REGLAGES_BOSS_FINAL),
   ),

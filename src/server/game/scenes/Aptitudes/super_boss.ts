@@ -3,8 +3,10 @@ import TJoueur from "../types/Joueur";
 import { AnimationPersonnage, ContexteCreation, definirPersonnage, Entree } from "./definition";
 import Trone from "../class/elements/TroneClass";
 import PcClass from "../class/elements/PcClass";
-import { abscissesPluie, arbreBossFinal, REGLAGES_BOSS_FINAL } from "../../../ia/bosses/super_boss";
+import { abscissesPluie, arbreBossFinal, PIECE_BOSS_FINAL, REGLAGES_BOSS_FINAL } from "../../../ia/bosses/super_boss";
+import { contient } from "../../../ia/boss";
 import { demarrerIA } from "../../ia/pilote";
+import { HAUTEUR_NIVEAU } from "../../../../shared/arene";
 
 /**
  * Boss final, phase « Trône » (intentions §3) : assis sur un trône de 6 rangées de PC surmonté d'un
@@ -30,7 +32,8 @@ export function initialiser(personnage: TJoueur | any, _Aptitudes: any, contexte
     allowGravity: false,
   })
 
-  // Rangées de PC, du bas (la plus large) vers le haut, puis le siège avec le boss assis.
+  // Rangées de PC, du bas (la plus large) vers le haut, puis le siège avec le boss assis
+  // (ordonnées de l'ancienne pièce centrale de l'étage, montées d'un niveau : `creerTrone`).
   personnage.rangees = [
     creerTrone(personnage, 'tronetest', -100),
     creerTrone(personnage, 'tronetest2', -230),
@@ -104,7 +107,7 @@ function finDuTrone(personnage: any) {
   scene.suppressionProjectileDelai(siege, siege.id, 0, true)
   personnage.invulnerable = false
   personnage.setAlpha(1)
-  // La dernière rangée est sous le sol de l'étage : le boss réapparaît en vol au-dessus du siège.
+  // La dernière rangée est sous le sol de l'arène : le boss réapparaît en vol au-dessus du siège.
   personnage.setPosition(siege.x, REGLAGES_BOSS_FINAL.yVol)
   recentrerLeCorps(personnage)
   personnage.play('super_boss_vole')
@@ -208,6 +211,8 @@ export function auto(personnage: TJoueur | any, _input: any, aptitudes: any) {
     periode: 500,
     aptitudes,
     percevoir: () => ({ tronesRestants: personnage.rangees?.length ?? 0, dernierCoup: personnage.dernierCoup, vie: personnage.vie }),
+    // Seuls les joueurs de l'arène : un coéquipier resté dans l'antichambre, juste dessous, ne l'aveugle pas.
+    ciblable: (joueur) => contient(PIECE_BOSS_FINAL, joueur),
   });
 }
 
@@ -236,7 +241,7 @@ const SIEGE_OCCUPE = 'tronehautv2'
 const TAILLE_CORPS_BOSS = [218, 379] as const
 
 function creerTrone(personnage: TJoueur, etageTrone: string, positionY: number) {
-  const trone = personnage.scene.add.existing(new Trone(personnage.scene, personnage.flipX ? personnage.x - 180 : personnage.x + 180, -900, "personnage", `${etageTrone}`, etageTrone, positionY).setData({ ClientId: personnage.ClientID, degat: 0.9 }));
+  const trone = personnage.scene.add.existing(new Trone(personnage.scene, personnage.flipX ? personnage.x - 180 : personnage.x + 180, -900, "personnage", `${etageTrone}`, etageTrone, positionY - HAUTEUR_NIVEAU).setData({ ClientId: personnage.ClientID, degat: 0.9 }));
   trone.setPushable(false);
   const [largeur, hauteur] = TAILLES_TRONE[etageTrone] ?? [1000, 100]
   trone.setSize(largeur, hauteur)

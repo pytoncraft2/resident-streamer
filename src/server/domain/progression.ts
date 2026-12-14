@@ -1,6 +1,6 @@
 /**
  * Progression d'une partie (docs/conception/intentions.md §1) : les 4 boss principaux vaincus
- * ouvrent la porte du rez-de-chaussée, révèlent la pièce centrale de l'étage et font apparaître
+ * ouvrent la porte du rez-de-chaussée, révèlent l'arène au-dessus de l'étage et font apparaître
  * le boss final ; le boss final vaincu termine la partie.
  */
 

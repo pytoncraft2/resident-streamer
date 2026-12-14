@@ -27,6 +27,8 @@ import { URL_WS_SERVEUR } from "../utils/serveur"
 import { canalJeu, OptionsJeu } from "../../shared/messages"
 import type { PersonnageIncarnable } from "../../shared/personnages"
 import type { EtatLigne, EtatPresence, EtatProjectile, EtatRectangle } from "../../shared/etats"
+import { ARENE, PLATEFORMES_ARENE, SOL_ARENE } from "../../shared/arene"
+import { cadrageDansZone, joueurDansLArene, placementInterface } from "../utils/zoomInterface"
 /* END-USER-IMPORTS */
 
 export default class Jeu extends Phaser.Scene {
@@ -634,6 +636,12 @@ export default class Jeu extends Phaser.Scene {
 	rect: any
 	gfx!: Phaser.GameObjects.Graphics
 	minimap!: Phaser.Cameras.Scene2D.Camera
+	/** Cache de l'arène du boss final, effacé à la révélation (ETAGE_OK). */
+	cacheArene!: Phaser.GameObjects.Rectangle
+	/** Vrai quand la caméra cadre l'arène entière (joueur local dans l'arène). */
+	cameraSurLArene: boolean = false
+	/** Éléments d'interface fixes à l'écran et leur position au zoom 1, compensés quand la caméra dézoome. */
+	interfacesFixes: { objet: Phaser.GameObjects.Container, x: number, y: number }[] = []
 
 
 
@@ -646,6 +654,7 @@ export default class Jeu extends Phaser.Scene {
 	async create() {
 
 		this.editorCreate();
+		this.creerArene();
 
 		this.time.delayedCall(5000, () => {
 			// this.sound.play('punch_fast');
@@ -714,7 +723,7 @@ export default class Jeu extends Phaser.Scene {
 
 				canalJeu.ecouter(room, "ETAGE_OK", () => {
 					this.tweens.add({
-						targets: this.hall_1,
+						targets: [this.hall_1, this.cacheArene],
 						alpha: 0,
 						ease: 'Sine.inOut',
 						duration: 800,
@@ -1060,6 +1069,7 @@ export default class Jeu extends Phaser.Scene {
 					this.cameraDeplacement(this.playersRef[item], 'haut_gauche', 1851 / 2, -443)
 					this.cameraDeplacement(this.playersRef[item], 'haut_milieu', 2791, -443)
 					this.cameraDeplacement(this.playersRef[item], 'haut_droite', 4700, -443)
+					this.cadrerArene(this.playersRef[item])
 				}
 			}
 		})
@@ -1073,6 +1083,52 @@ export default class Jeu extends Phaser.Scene {
 				delete this.playersRef[id]
 			}
 		})
+	}
+
+	/**
+	 * Arène du boss final, au-dessus de l'étage (src/shared/arene.ts) : décor provisoire (mapbossfinal
+	 * étiré), sol et plateformes, et un cache jusqu'à la révélation. Sous les autres objets (profondeur
+	 * négative) : l'interface, créée avant, reste au-dessus.
+	 */
+	creerArene() {
+		const largeur = ARENE.droite - ARENE.gauche
+		const hauteur = ARENE.sol - ARENE.plafond
+		this.add.image(ARENE.gauche, ARENE.plafond, "mapbossfinal").setOrigin(0, 0).setDisplaySize(largeur, hauteur).setDepth(-3)
+		for (const { x, y, largeur: l } of [SOL_ARENE, ...PLATEFORMES_ARENE]) {
+			this.add.rectangle(x, y, l, 24, 10563832).setOrigin(0, 0.5).setDepth(-2)
+		}
+		this.cacheArene = this.add.rectangle(ARENE.gauche, ARENE.plafond, largeur, hauteur, 0).setOrigin(0, 0).setDepth(-1)
+		this.interfacesFixes = [this.interface_joueur, this.barreHautContainer].map((objet) => ({ objet, x: objet.x, y: objet.y }))
+	}
+
+	/** Joueur local dans l'arène : la caméra la cadre entière (dézoom) ; ailleurs, zoom 1 (le reste suit cameraDeplacement). */
+	cadrerArene(joueur: Phaser.GameObjects.Sprite) {
+		const dedans = joueurDansLArene(joueur)
+		if (dedans === this.cameraSurLArene) return
+		this.cameraSurLArene = dedans
+		const camera = this.cameras.main
+		if (dedans) {
+			// Entre la barre du haut (y < 62) et le panneau du bas (y > 957) : le sol reste visible.
+			const { zoom, centre } = cadrageDansZone(
+				{ gauche: ARENE.gauche, droite: ARENE.droite, haut: ARENE.plafond, bas: ARENE.sol },
+				{ largeur: camera.width, hauteur: camera.height },
+				{ haut: 70, bas: 950 },
+			)
+			// Forcé : cameraDeplacement relance un pan vers l'étage à chaque image tant que son voile s'efface.
+			camera.pan(centre.x, centre.y, 240, 'Sine.easeInOut', true)
+			camera.zoomTo(zoom, 240, 'Sine.easeInOut', true)
+		}
+		else camera.zoomTo(1, 240, 'Sine.easeInOut', true)
+	}
+
+	/** Garde l'interface à sa place et à sa taille quel que soit le zoom de la caméra principale. */
+	compenserZoomInterface() {
+		const camera = this.cameras.main
+		const centre = { x: camera.width / 2, y: camera.height / 2 }
+		for (const { objet, x, y } of this.interfacesFixes) {
+			const placement = placementInterface({ x, y }, camera.zoom, centre)
+			objet.setPosition(placement.x, placement.y).setScale(placement.echelle)
+		}
 	}
 
 	cameraDeplacement(joueur: any, emplacement: any, x: number, y: number, temps: number = 240, animation: string = 'Sine.easeInOut') {
@@ -1189,6 +1245,7 @@ export default class Jeu extends Phaser.Scene {
 	}
 
 	update() {
+		this.compenserZoomInterface()
 		if (this.room) {
 			const { right, left, up, down, space, A, Z, E, R, TAB } = this.keyboard
 

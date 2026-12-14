@@ -11,6 +11,7 @@ import { attendre, demarrerServeur, ServeurDeTest } from "../helpers/serveur";
 import { pause } from "../helpers/temps";
 import { ClavierEnvoye, OptionsJeu } from "../../src/shared/messages";
 import { EtatPresence } from "../../src/shared/etats";
+import { PLANCHER_ARENE } from "../../src/server/domain/carte";
 
 interface EtatJeu {
   readonly presences?: { get(cle: string): EtatPresence | undefined; values(): IterableIterator<EtatPresence>; entries(): IterableIterator<[string, EtatPresence]> };
@@ -52,8 +53,9 @@ describe("fusion avec un boss vaincu (intégration)", function () {
       await pause(ms);
       room.send("inputs", AU_REPOS);
     };
+    // Le boss final combat dans l'arène, deux niveaux au-dessus du hall (où l'on réapparaît après une mort).
     const remonterSiBesoin = async (): Promise<void> => {
-      if ((moi()?.y ?? 0) > 0) {
+      for (let niveau = 0; niveau < 3 && (moi()?.y ?? 0) > PLANCHER_ARENE + 100; niveau++) {
         await appui({ up: true }, 100);
         await pause(1500);
       }
@@ -62,8 +64,6 @@ describe("fusion avec un boss vaincu (intégration)", function () {
     try {
       await attendre(() => boss() !== undefined, 6000, "boss final présent");
       await remonterSiBesoin();
-      await appui({ up: true }, 100);
-      await pause(1500);
 
       // Vaincre le boss final (échelle 0,5 : figurine).
       const debut = Date.now();

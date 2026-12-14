@@ -61,3 +61,20 @@ describe("game/ia/pilote · cycle de vie", function () {
     assert.equal(decisions(), 2);
   });
 });
+
+describe("game/ia/pilote · cibles possibles (option ciblable)", function () {
+  it("perçoit le joueur le plus proche parmi ceux que l'option rend ciblables", function () {
+    const scene = new SceneFactice();
+    const proche = { x: 10, y: 20 };
+    const loinMaisCiblable = { x: 900, y: -1300 };
+    scene.players.getChildren = () => [proche, loinMaisCiblable];
+    const distance2 = (p: { x: number; y: number }): number => p.x * p.x + p.y * p.y;
+    (scene.physics as { closest: (source: unknown, cibles: { x: number; y: number }[]) => unknown }).closest = (_source, cibles) =>
+      cibles.reduce<{ x: number; y: number } | null>((meilleur, c) => (meilleur === null || distance2(c) < distance2(meilleur) ? c : meilleur), null);
+    const vues: unknown[] = [];
+    const arbre: ArbreBoss = action("noter la cible", (c) => void vues.push(c.perception.cible?.position));
+    const boss = { scene, sprite: "factice", body: {}, active: true, x: 0, y: 0 } as unknown as BossPilote;
+    demarrerIA(boss, arbre, { periode: 500, ciblable: (joueur) => joueur.y < -1000 });
+    assert.deepEqual(vues, [loinMaisCiblable]);
+  });
+});
