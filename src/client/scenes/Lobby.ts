@@ -49,6 +49,10 @@ export default class Lobby extends Phaser.Scene {
 	bouton: any
 	pret: boolean = false
 
+	/** Ligne des pieds des personnages, dans le repère du jeu (1920×1080). */
+	static readonly Y_PIEDS = 730
+	static readonly ECART_PERSONNAGES = 200
+
 	 init(salon: any) {
     this.salon = salon.salon
     this.personnageChoisie = estPersonnageJouable(salon.personnage) ? salon.personnage : undefined
@@ -77,7 +81,12 @@ export default class Lobby extends Phaser.Scene {
 			let keyObj = this.input.keyboard!.addKey('TAB');  // Get key object
 			let confirme = this.input.keyboard!.addKey('ENTER');  // Get key object
 
-			const texteTab = this.add.text(window.innerWidth / 2, window.innerHeight - 160, ['Selectionner votre personnage ! (TAB)'], { fontFamily: 'CustomFontNormal' }).setFontSize(25).setAlpha(0.5).setOrigin(0.5).setDepth(3)
+			// Tout est placé dans le repère du jeu (1920×1080) que Phaser met à l'échelle de la fenêtre,
+			// plein écran compris ; jamais d'après window.innerWidth/innerHeight.
+			const centreX = this.scale.width / 2
+			const xPersonnage = (idx: number) => centreX + (idx - (this.personnages.length - 1) / 2) * Lobby.ECART_PERSONNAGES
+
+			const texteTab = this.add.text(centreX, Lobby.Y_PIEDS + 140, ['Selectionner votre personnage ! (TAB)'], { fontFamily: 'CustomFontNormal' }).setFontSize(25).setAlpha(0.5).setOrigin(0.5).setDepth(3)
 
 			confirme.on('down', function() {
 				// Entrée sans personnage choisi : rappeler la consigne au lieu de lancer une partie impossible.
@@ -113,15 +122,17 @@ export default class Lobby extends Phaser.Scene {
 
 	    this.panelGauche = new Panel("JOUEURS: 0/4",['Selectionner un personnage !'], this, () => {})
 
+	    // Nom du joueur sous le personnage qu'il a choisi (index du catalogue).
+	    const nomSousPersonnage = (idx: number) => self.add.text(xPersonnage(idx), Lobby.Y_PIEDS + 35, [''], { fontFamily: 'CustomFontNormal' }).setFontSize(25).setAlpha(0.5).setOrigin(0.5).setDepth(3)
 	    this.listeJoueur = {
-	      0: self.add.text(645, 759 , [''], { fontFamily: 'CustomFontNormal' }).setFontSize(25).setAlpha(0.5).setOrigin(0.5).setDepth(3),
-	      1: self.add.text(845, 759 , [''], { fontFamily: 'CustomFontNormal' }).setFontSize(25).setAlpha(0.5).setOrigin(0.5).setDepth(3),
-	      2: self.add.text(1045, 759 , [''], { fontFamily: 'CustomFontNormal' }).setFontSize(25).setAlpha(0.5).setOrigin(0.5).setDepth(3),
-	      3: self.add.text(1245, 759, [''], { fontFamily: 'CustomFontNormal' }).setFontSize(25).setAlpha(0.5).setOrigin(0.5).setDepth(3)
+	      0: nomSousPersonnage(0),
+	      1: nomSousPersonnage(1),
+	      2: nomSousPersonnage(2),
+	      3: nomSousPersonnage(3)
 	    }
-	    new Titre(window.innerWidth/2, 100, `Lobby : ${this.salon}`, this, () => this.copieUrl())
+	    new Titre(centreX, 100, `Lobby : ${this.salon}`, this, () => this.copieUrl())
 
-	    this.bouton = new Button(window.innerWidth / 2, window.innerHeight - 100, 'Selectionner votre personnage !', this, () => {
+	    this.bouton = new Button(centreX, Lobby.Y_PIEDS + 220, 'Selectionner votre personnage !', this, () => {
 	      if (self.boutonActivable) {
 	        self.demandeCommencerJeu()
 	      }
@@ -129,11 +140,13 @@ export default class Lobby extends Phaser.Scene {
 
 	    const listeIndex: any = []
 
-	    this.container = this.add.container(645, 0);
+	    this.container = this.add.container(0, 0);
 	    await this.connexion()
 
 	    this.personnages.forEach((element, idx) => {
-	      const img = self.add.image(0 + idx * 200, this.cameras.main.centerY, element + "_atlas")
+	      // Pieds sur une même ligne, quelle que soit la hauteur de l'image.
+	      const img = self.add.image(xPersonnage(idx), Lobby.Y_PIEDS, element + "_atlas")
+	      .setOrigin(0.5, 1)
 	      .setData('actif', false)
 	      .setAlpha(0.8)
 	      .setInteractive(({ useHandCursor: true }))
@@ -155,7 +168,6 @@ export default class Lobby extends Phaser.Scene {
 					//@ts-ignore
 	        this.setAlpha(1)
 	        ellipse.setAlpha(0.6)
-	        ellipse.setDepth(100)
 	        ellipse.setData('actif', true)
 	      }).on('pointerover', function() {
 					//@ts-ignore
@@ -173,8 +185,10 @@ export default class Lobby extends Phaser.Scene {
 	        }
 	      })
 				img.setName(element)
-	      const ellipse = self.add.ellipse(img.x, img.y + img.displayHeight / 2 - 10, 200, 35, 0x00000).setAlpha(0.3).setDepth(-1);
-	      this.container.add([img, ellipse])
+	      const ellipse = self.add.ellipse(img.x, Lobby.Y_PIEDS - 10, 200, 35, 0x00000).setAlpha(0.3);
+	      // Dans un conteneur, seul l'ordre compte (pas setDepth) : les ombres passent sous tous les personnages.
+	      this.container.addAt(ellipse, 0)
+	      this.container.add(img)
 	    });
 
 	  }

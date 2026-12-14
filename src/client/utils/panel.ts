@@ -8,7 +8,8 @@ export default class Panel {
     // graphics.fillStyle(0x000000);
     graphics.fillGradientStyle(0x000000, 0x000000, 0x000000, 0x000000, 0.6,0.6, 0, 0);
     graphics.setAlpha(0.5)
-    graphics.fillRect(0, 0, 320, window.innerHeight);
+    // Hauteur du jeu, pas de la fenêtre : le panneau couvre tout l'écran, plein écran compris.
+    graphics.fillRect(0, 0, 320, scene.scale.height);
 
     this.titre = scene.add.text(20, 50, titre, { fontFamily: 'CustomFontNormal' }).setOrigin(0).setFontSize(39);
     this.contenu = scene.add.text(16, 100, contenu, { fontFamily: 'CustomFontItalic', wordWrap: { width: 300 }}).setOrigin(0).setFontSize(24);

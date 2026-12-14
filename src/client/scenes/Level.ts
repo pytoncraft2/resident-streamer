@@ -186,7 +186,8 @@ export default class Level extends Phaser.Scene {
 	});
 
 	const self = this;
-	var element = this.add.dom(window.innerWidth / 2, window.innerHeight / 2).createFromCache('loginform');
+	// Coordonnées du jeu (1920×1080), pas de la fenêtre : Phaser les remet à l'échelle, plein écran compris.
+	var element = this.add.dom(this.scale.width / 2, this.scale.height / 2).createFromCache('loginform');
 
 	element.addListener('click');
 
@@ -230,7 +231,7 @@ export default class Level extends Phaser.Scene {
 
 this.tweens.add({
 	targets: element,
-	y: 300,
+	y: Level.Y_FORMULAIRE,
 	duration: 3000,
 	ease: 'Power3'
 });
@@ -251,33 +252,37 @@ miseAjourListe(self: any, allRooms: Object[]|string[]) {
 	self.groupSalon.clear(true);
 	allRooms.map((val: any) => {
 		if (val.metadata) {
-			let nomSalon = this.add.text(0, 0, [`${val.metadata.nomRoom} (${val.clients} / ${val.maxClients}) 🔥`], { fontFamily: 'CustomFontNormal' }).setOrigin(0, 0.5).setFontSize(39);
+			let nomSalon = this.add.text(0, 0, [`${val.metadata.nomRoom} (${val.clients} / ${val.maxClients}) 🔥`], { fontFamily: 'CustomFontNormal' }).setOrigin(0.5).setFontSize(39);
+			// Un nom long ne déborde pas du panneau de gauche.
+			if (nomSalon.width > Level.LARGEUR_MAX_SALON) nomSalon.setScale(Level.LARGEUR_MAX_SALON / nomSalon.width)
 			nomSalon.setInteractive({ useHandCursor: true })
 			.on('pointerover', () => {
-				this.tweens.add({ targets: this, alpha: 0.5, duration: 200, ease: 'Power3' })
+				this.tweens.add({ targets: nomSalon, alpha: 0.5, duration: 200, ease: 'Power3' })
 			})
 			.on('pointerout', () => {
-				this.tweens.add({ targets: this, alpha: 1, duration: 500, ease: 'Power3' })
+				this.tweens.add({ targets: nomSalon, alpha: 1, duration: 500, ease: 'Power3' })
 			})
 			.on('pointerdown', () => {
 				self.scene.stop('Level');
 				self.scene.start('Lobby', {salon: val.metadata.nomRoom});
 			})
 			this.groupSalon.add(nomSalon);
-			this.alignCorrectementListe(this.groupSalon)
 		}
 	})
+	this.alignCorrectementListe(this.groupSalon)
 }
 
+/** Ordonnée où le formulaire « Rejoindre » termine sa glissade. */
+static readonly Y_FORMULAIRE = 420
+/** Centre du panneau de gauche, celui du titre « Salons ». */
+static readonly X_LISTE_SALONS = 196.4
+static readonly LARGEUR_MAX_SALON = 360
+
+/** Salons en colonne, centrés sous le titre « Salons » du panneau de gauche. */
 alignCorrectementListe(group: Phaser.GameObjects.Group) {
-	Phaser.Actions.GridAlign(group.getChildren(), {
-		width: 1,
-		height: 10,
-		cellWidth: 200,
-		cellHeight: 72,
-		x: 164,
-		y: 441
-	});
+	group.getChildren().forEach((salon, idx) => {
+		(salon as Phaser.GameObjects.Text).setPosition(Level.X_LISTE_SALONS, 441 + idx * 72)
+	})
 }
 
 	/* END-USER-CODE */
